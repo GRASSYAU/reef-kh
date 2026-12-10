@@ -122,5 +122,6 @@
   {"id": "mxbsiwfxiweg", "date": "2026-12-06", "time": "", "kh": 8, "dose_ml": 20, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""},
   {"id": "mxd3zsvplvon", "date": "2026-12-07", "time": "", "kh": 7.6, "dose_ml": 20, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": "今天測完後，滴定調成21"},
   {"id": "mxekemcvrlbo", "date": "2026-12-08", "time": "18:36", "kh": 7.7, "dose_ml": 21, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""},
-  {"id": "mxfyovh575lf", "date": "2026-12-09", "time": "18:04", "kh": 7.6, "dose_ml": 21, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""}
+  {"id": "mxfyovh575lf", "date": "2026-12-09", "time": "18:04", "kh": 7.6, "dose_ml": 21, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""},
+  {"id": "mxheduy046qm", "date": "2026-12-10", "time": "18:11", "kh": 7.6, "dose_ml": 21, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""}
 ]
