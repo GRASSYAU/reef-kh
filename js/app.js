@@ -39,6 +39,7 @@ const formTitle = $('#form-title');
 const formMessage = $('#form-message');
 const submitButton = $('#submit-button');
 const cancelButton = $('#cancel-button');
+const timeClearButton = $('#time-clear');
 const moreToggle = $('#more-toggle');
 const moreFields = document.querySelectorAll('.more-fields');
 const exportInfo = $('#export-info');
@@ -71,6 +72,7 @@ let days = [];                 // 由 records 整理出來的每日資料
 let editingId = null;          // 正在編輯的紀錄的 id；null 代表目前是「新增」模式
 let returnView = null;         // 手機上編輯完成後，要回到哪一個分頁
 let defaultDate = '';          // 表單自動帶入的日期，用來判斷使用者有沒有自己改過
+let autoTime = false;          // 時間欄位由程式自動帶入（使用者還沒自己改過）。只在「新增」時有作用
 let charts = null;             // 圖表只建立一次，之後用 charts.update() 重畫
 let rangeDays = DEFAULT_RANGE; // 圖表顯示最近幾天；0 代表全部
 let showAllRows = false;       // 表格是否顯示全部紀錄
@@ -229,12 +231,22 @@ function openSettings() {
 
 // ===== 表單 =====
 
-// 今天的日期，格式 'YYYY-MM-DD'（用裝置的當地時間）
-function todayText() {
-  const now = new Date();
+// 日期，格式 'YYYY-MM-DD'（用裝置的當地時間）
+function dateText(now) {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// 時間，格式 'HH:MM'（24 小時制，用裝置的當地時間）
+function timeText(now) {
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+function todayText() {
+  return dateText(new Date());
 }
 
 function showMessage(element, text, isError) {
@@ -251,6 +263,7 @@ function updateFormState() {
   fields.water_change_l.disabled = !isTank;
   fields.exclude.disabled = !isTank;
   fields.water_change_timing.disabled = !isTank || fields.water_change_l.value === '';
+  timeClearButton.hidden = fields.time.value === ''; // 時間有值才顯示「清除」
 }
 
 // 手機上展開或收起「更多欄位」
@@ -265,7 +278,8 @@ function renderMoreSummary() {
   const fields = form.elements;
   const parts = [];
   if (fields.date.value) {
-    parts.push(formatDateWithWeekday(fields.date.value));
+    // 有時間就接在日期後面，例如「12/16（三） 19:02」
+    parts.push(formatDateWithWeekday(fields.date.value) + (fields.time.value ? ` ${fields.time.value}` : ''));
   }
   if (fields.type.value === 'standard') {
     parts.push('標準液');
@@ -302,13 +316,16 @@ function defaultMethod() {
   return best;
 }
 
-// 回到「新增」模式：清空表單，預設今天的日期、目前的添加量、最近常用的測試方式
+// 回到「新增」模式：清空表單，預設今天的日期、現在的時間、目前的添加量、最近常用的測試方式
 function resetForm() {
   editingId = null;
   form.reset();
   const fields = form.elements;
-  defaultDate = todayText();
+  const now = new Date();
+  defaultDate = dateText(now);
   fields.date.value = defaultDate;
+  autoTime = true;
+  applyAutoTime(now);
 
   const dose = currentDose(days);
   fields.dose_ml.value = dose ? dose.dose : '';
@@ -325,17 +342,77 @@ function resetForm() {
   setMoreFields(false);
 }
 
-// 頁面開著過了午夜，表單上自動帶入的日期還是昨天。
-// 回到這個頁面或點進表單時檢查一次：使用者沒改過日期的話，更新成今天
-function refreshDefaultDate() {
-  const today = todayText();
+// 自動帶入的時間：日期是今天就填現在的時間；補登其他日期時留空，避免填入錯誤的時間。
+// 只在「新增」而且使用者沒自己改過時間時才會動；編輯既有紀錄時一律保留原本的時間。
+// now：用同一個時間點算出日期與時間，避免剛好跨過午夜時兩者對不上。有改變時回傳 true
+function applyAutoTime(now) {
+  if (editingId !== null || !autoTime) {
+    return false;
+  }
+  const fields = form.elements;
+  const value = fields.date.value === dateText(now) ? timeText(now) : '';
+  if (fields.time.value === value) {
+    return false;
+  }
+  fields.time.value = value;
+  updateFormState();
+  return true;
+}
+
+// 頁面開著一段時間後，自動帶入的日期與時間已經過時（例如過了午夜，日期還是昨天）。
+// 回到這個頁面、點進表單、按儲存時，以及每隔一段時間檢查一次：使用者沒改過的話，更新成現在
+function refreshAutoFields() {
+  const now = new Date();
+  const today = dateText(now);
+  let changed = false;
   if (editingId === null && form.elements.date.value === defaultDate && defaultDate !== today) {
     defaultDate = today;
     form.elements.date.value = today;
-    renderMoreSummary();
+    changed = true;
     if (latestKhDay(days) !== null) {
       renderHero(heroEl, days, today); // 「今天已記錄」也要跟著換日
     }
+  }
+  if (applyAutoTime(now)) {
+    changed = true;
+  }
+  if (changed) {
+    renderMoreSummary();
+  }
+}
+
+// 每隔一段時間更新自動帶入的時間，讓畫面上顯示的跟實際會存入的一致。
+// 使用者正在操作日期或時間欄位時先不動，以免改到一半的內容被換掉
+function tickAutoFields() {
+  const active = document.activeElement;
+  if (document.visibilityState !== 'visible' || active === form.elements.date || active === form.elements.time) {
+    return;
+  }
+  refreshAutoFields();
+}
+
+// 表單欄位有變動（打字、選擇）時：
+// 使用者自己改了時間（包括清空），之後就不再自動帶入；日期改了，自動帶入的時間跟著調整
+function handleFormInput(event) {
+  const fields = form.elements;
+  if (event.target === fields.time) {
+    autoTime = false;
+  } else if (event.target === fields.date) {
+    applyAutoTime(new Date());
+  }
+  updateFormState();
+  renderMoreSummary();
+}
+
+// 「清除」時間：存成沒有時間的紀錄
+function clearTime() {
+  const hadFocus = document.activeElement === timeClearButton;
+  form.elements.time.value = '';
+  autoTime = false;
+  updateFormState(); // 時間空了，「清除」按鈕會隱藏
+  renderMoreSummary();
+  if (hadFocus) {
+    form.elements.time.focus(); // 用鍵盤操作時，焦點不要因為按鈕隱藏而消失
   }
 }
 
@@ -461,6 +538,9 @@ function handleSubmit(event) {
   // 表單預設會重新載入頁面，這裡攔下來改由 JS 處理
   event.preventDefault();
 
+  // 自動帶入的日期與時間更新成按下儲存的這一刻（使用者自己改過的不會動）
+  refreshAutoFields();
+
   const problem = validateForm();
   if (problem !== null) {
     showMessage(formMessage, problem.message, true);
@@ -501,7 +581,8 @@ function handleSubmit(event) {
     form.elements.kh.focus();
   }
 
-  const name = `${formatShortDate(record.date)} 的紀錄（KH ${record.kh.toFixed(1)}）`;
+  const when = formatShortDate(record.date) + (record.time ? ` ${record.time}` : '');
+  const name = `${when} 的紀錄（KH ${record.kh.toFixed(1)}）`;
   if (!saved) {
     showMessage(formMessage, '已套用，但瀏覽器無法儲存，重新整理後會消失，請立即同步或匯出 JSON。', true);
   } else {
@@ -844,12 +925,13 @@ async function init() {
 
   // 先綁定所有按鈕與欄位的事件。就算資料載入失敗，設定權杖等功能還是要能用
   form.addEventListener('submit', handleSubmit);
-  form.addEventListener('focusin', refreshDefaultDate);
-  // 表單任何欄位有變動：更新欄位的停用狀態，以及「更多欄位」按鈕上的摘要
-  form.addEventListener('input', () => {
-    updateFormState();
-    renderMoreSummary();
-  });
+  form.addEventListener('focusin', refreshAutoFields);
+  // 表單任何欄位有變動：更新欄位的停用狀態，以及「更多欄位」按鈕上的摘要。
+  // 有些瀏覽器的日期、時間選擇器只送出 change，所以兩種事件都要處理
+  form.addEventListener('input', handleFormInput);
+  form.addEventListener('change', handleFormInput);
+  timeClearButton.addEventListener('click', clearTime);
+  setInterval(tickAutoFields, 15 * 1000); // 自動帶入的時間每 15 秒檢查一次
   moreToggle.addEventListener('click', () => {
     setMoreFields(moreToggle.getAttribute('aria-expanded') !== 'true');
   });
@@ -892,14 +974,14 @@ async function init() {
     setView(document.body.dataset.view === 'settings' ? 'record' : 'settings');
   });
 
-  // 回到這個頁面時（例如手機重新打開 App）：更新表單的預設日期，並重新讀取資料
+  // 回到這個頁面時（例如手機重新打開 App）：更新表單自動帶入的日期與時間，並重新讀取資料
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      refreshDefaultDate();
+      refreshAutoFields();
       refreshFromRemote();
     }
   });
-  window.addEventListener('focus', refreshDefaultDate);
+  window.addEventListener('focus', refreshAutoFields);
   // 網路恢復連線：把離線時記下的變更送出去
   window.addEventListener('online', refreshFromRemote);
 

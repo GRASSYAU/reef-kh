@@ -443,6 +443,34 @@ button.small + button.small {
   grid-column: span 2;
 }
 
+/* 時間欄位：標題右邊有「清除」按鈕，所以標題與輸入框分開寫，排法跟其他欄位一樣 */
+.time-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 標題不折行：很窄的螢幕上放不下時以「…」截斷，按鈕顯示或隱藏時高度都不變 */
+.field-head label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-head button.small {
+  min-height: 28px; /* 小按鈕也要讓手指點得到 */
+  margin-block: -4px; /* 不撐高標題列：按鈕顯示或隱藏時，下方的版面才不會跳動 */
+}
+
 /* 電腦：more-fields 這層外框「不存在」，裡面的欄位直接排進表單的格線 */
 .more-fields {
   display: contents;
