@@ -55,9 +55,14 @@
           <label>日期
             <input type="date" name="date">
           </label>
-          <label>時間（可不填）
-            <input type="time" name="time">
-          </label>
+          <!-- 新增時自動帶入現在的時間；日期改成今天以外的日子時留空。編輯時保留原本的時間 -->
+          <div class="time-field">
+            <div class="field-head">
+              <label for="time-input">時間</label>
+              <button type="button" id="time-clear" class="small" aria-label="清除時間" hidden>清除</button>
+            </div>
+            <input type="time" id="time-input" name="time">
+          </div>
         </div>
 
         <div class="kh-field">
