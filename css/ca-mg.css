@@ -1,0 +1,612 @@
+/* ==========================================================================
+   鈣鎂分頁 的樣式
+   顏色、卡片、按鈕、圖表的格線與提示框都沿用 style.css，這裡只補上鈣鎂特有的部分。
+   名稱都以 cm- 開頭（ca-mg 的縮寫），才不會影響到 KH 的畫面
+   順序：KH／鈣鎂切換 → 頁首 → 表單 → 圖表 → 表格 → 手機的 App 版面
+   ========================================================================== */
+
+/* ---------- 最上方的「KH／鈣鎂」切換 ---------- */
+
+.module-switch {
+  display: flex;
+  gap: 2px;
+  max-width: 960px;
+  margin: 0 auto 12px;
+  padding: 3px;
+  background: var(--grid);
+  border-radius: 12px;
+}
+
+.module-switch button {
+  flex: 1;
+  min-height: 36px;
+  padding: 2px 14px;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  font-size: 0.9375rem;
+}
+
+/* 目前選取的那個浮起來 */
+.module-switch button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.14);
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .module-switch button[aria-pressed="true"] {
+    background: var(--axis);
+    box-shadow: none;
+  }
+}
+
+/* 顯示鈣鎂時，把 KH 的三個部分隱藏起來。data-module 由 js/ca-mg/app.js 設定；
+   剛打開網頁時沒有這個屬性，所以預設顯示 KH */
+body[data-module="ca-mg"] > .app-header,
+body[data-module="ca-mg"] > main,
+body[data-module="ca-mg"] > .tab-bar {
+  display: none;
+}
+
+/* ---------- 頁首與訊息 ---------- */
+
+.ca-mg {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+/* 標題在左，「載入中…」在右；訊息太長放不下時換到下一行 */
+.cm-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 20px;
+}
+
+.cm-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.cm-icon rect {
+  fill: #256abf;
+}
+
+.cm-icon text {
+  fill: #ffffff;
+  font-size: 190px; /* 圖示的內部座標是 512 × 512，不是螢幕上的像素 */
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.cm-status {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+
+.cm-status:empty {
+  display: none;
+}
+
+.cm-status.error {
+  flex-basis: 100%;
+  padding: 10px 14px;
+  color: var(--error);
+  background: var(--error-bg);
+  border-radius: 10px;
+}
+
+/* 還沒有資料時，代替圖表或表格的那句話 */
+.cm-empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+
+/* ---------- 新增／編輯紀錄表單 ---------- */
+
+.cm-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+/* 視窗較窄時改成兩欄，手機也是 */
+@media (max-width: 800px) {
+  .cm-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cm-form label:not(.cm-option) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+}
+
+/* 占兩欄：電腦上是半排，手機上是一整排 */
+.cm-form .cm-wide {
+  grid-column: span 2;
+}
+
+.cm-form > .cm-estimate,
+.cm-form > .form-actions {
+  grid-column: 1 / -1;
+}
+
+/* 電腦：cm-more 這層外框「不存在」，裡面的欄位直接排進表單的格線 */
+.cm-more {
+  display: contents;
+}
+
+/* 效期（年月）欄位：style.css 沒有這一種，樣子跟其他輸入欄位一致 */
+.cm-form input[type="month"] {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  background: var(--field);
+  border: 1px solid var(--axis);
+  border-radius: 10px;
+}
+
+/* 樣本與換水：單選按鈕排成一整條 */
+.cm-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cm-choice > span {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+}
+
+.cm-segment {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--field);
+  border: 1px solid var(--axis);
+  border-radius: 10px;
+}
+
+.cm-option {
+  position: relative;
+  flex: 1;
+}
+
+/* 真正的單選按鈕是透明的，蓋在文字上面。看不到圓圈，但點擊、鍵盤與螢幕閱讀器都照常可用 */
+.cm-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cm-option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  color: var(--text-2);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.cm-option input:checked + span {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.cm-option input:disabled {
+  cursor: default;
+}
+
+.cm-option input:disabled + span {
+  opacity: 0.4;
+}
+
+.cm-option input:focus-visible + span {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 1px;
+}
+
+/* 補鈣、補鎂：估算會上升多少。超過瓶身標示的每日上限時變成紅色 */
+.cm-estimate {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--text-2);
+  background: var(--field);
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.cm-estimate.over {
+  color: var(--error);
+  background: var(--error-bg);
+  font-weight: 600;
+}
+
+/* ---------- 圖表 ---------- */
+
+/* 電腦：鈣和鎂並排 */
+.cm-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+/* 以下是 chart.js 產生的 SVG 元素樣式。缸水是藍色圓點，新海水是橘色菱形，添加是灰色三角形 */
+.cm-mark-tank { fill: var(--kh); }
+.cm-mark-new { fill: var(--dose); }
+.cm-mark-dose { fill: var(--text-2); }
+
+/* 外面留一圈底色，疊在一起或壓在線上時才分得開 */
+.cm-point {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.cm-line {
+  fill: none;
+  stroke: var(--kh);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* 數值的外圍也描一圈底色，後面有格線時仍然清楚。paint-order：先描邊再填色，字才不會變細 */
+.cm-end-label {
+  stroke: var(--surface);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* ---------- 紀錄表格 ---------- */
+
+/* 欄位比較多，欄距比 style.css 的預設再小一點，備註才有空間 */
+.cm-table th,
+.cm-table td {
+  padding-inline: 8px;
+}
+
+/* 數值放在有底色的小標籤裡 */
+.cm-value {
+  display: inline-block;
+  padding: 1px 9px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 正在編輯的那一列已經是同樣的底色，標籤改用卡片的底色才看得出來 */
+tr.editing .cm-value {
+  background: var(--surface);
+}
+
+/* 樣本：前面的小圖示跟圖上的標記一樣 */
+.cm-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.cm-cell-kit,
+.cm-state {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+}
+
+.cm-state {
+  display: block;
+}
+
+/* 內容較長的欄位允許換行 */
+.cm-cell-additive,
+.cm-cell-note {
+  white-space: normal;
+}
+
+.cm-cell-note {
+  min-width: 6em;
+}
+
+.cm-list-actions {
+  margin-top: 14px;
+}
+
+/* ==========================================================================
+   手機的 App 版面
+   這裡的寬度要跟 js/ca-mg/app.js 裡的 mobileLayout 一致
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .cm-header {
+    margin-bottom: 14px;
+  }
+
+  .cm-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* ----- 分頁：一次只顯示一個。先全部隱藏，再顯示跟 data-cm-current 相同的區塊 ----- */
+
+  .ca-mg > [data-cm-view],
+  .ca-mg > .cm-tiles {
+    display: none;
+  }
+
+  .ca-mg[data-cm-current="record"] > [data-cm-view="record"],
+  .ca-mg[data-cm-current="trend"] > [data-cm-view="trend"],
+  .ca-mg[data-cm-current="history"] > [data-cm-view="history"] {
+    display: block;
+  }
+
+  /* ----- 最上方的摘要卡片：左欄都是鈣，右欄都是鎂 ----- */
+
+  .cm-hero .hero-label {
+    font-size: 0.8125rem;
+  }
+
+  .cm-hero-values {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 6px 0 12px;
+  }
+
+  .cm-hero-values dt {
+    font-size: 0.8125rem;
+    opacity: 0.92;
+  }
+
+  .cm-hero-values dd {
+    margin: 0;
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .cm-hero-values dd span {
+    margin-left: 5px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    opacity: 0.9;
+  }
+
+  .cm-hero .hero-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+  }
+
+  /* 名稱與內容排成一行，放不下才換行 */
+  .cm-hero .hero-stats > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+
+  .cm-hero .hero-stats dd {
+    white-space: nowrap;
+  }
+
+  /* ----- 表單：常用的欄位排在最上面，接著是儲存按鈕，其他欄位收在「更多欄位」。
+           順序（order）2、3 是 style.css 裡儲存按鈕與「更多欄位」按鈕的設定 ----- */
+
+  .cm-form > .cm-choice,
+  .cm-form > .more-toggle {
+    grid-column: 1 / -1;
+  }
+
+  .cm-form .cm-big input {
+    min-height: 60px;
+    border-radius: 16px;
+    font-size: 1.75rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .cm-form .cm-big input::placeholder {
+    font-size: 1.0625rem;
+    font-weight: 400;
+  }
+
+  .cm-choice {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cm-choice > span {
+    flex: none;
+    width: 2.4em; /* 「樣本」與「換水」一樣寬，右邊的按鈕才會對齊 */
+  }
+
+  .cm-segment {
+    border-radius: 12px;
+  }
+
+  .cm-option span {
+    min-height: 38px;
+    border-radius: 9px;
+  }
+
+  /* 只在空白處換行，「效期未填」這樣的詞才不會被拆成兩行；
+     試劑品牌的名稱太長、整段放不下時，才允許從中間換行 */
+  .cm-form .more-summary {
+    min-width: 0;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .cm-more {
+    order: 4;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+
+  .cm-more.collapsed {
+    display: none;
+  }
+
+  .cm-form input[type="month"] {
+    min-height: 46px;
+  }
+
+  /* ----- 最近的紀錄：日期在左，數值在中間，樣本與狀態在右 ----- */
+
+  .cm-recent-list li {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .cm-recent-list .recent-date {
+    width: 5.9em;
+    white-space: nowrap;
+  }
+
+  .cm-recent-side {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    color: var(--text-2);
+    font-size: 0.8125rem;
+  }
+
+  /* ----- 紀錄表格改成一筆一塊：
+           第一行是日期、編輯與刪除；第二行是數值與樣本；之後是試劑與備註 ----- */
+
+  .cm-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%); /* 畫面上看不到，但螢幕閱讀器仍讀得到 */
+  }
+
+  .cm-table,
+  .cm-table tbody {
+    display: block;
+  }
+
+  .cm-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+
+  /* 在「操作」後面插入一個占滿整列、沒有高度的空元素，強迫後面的欄位換到下一行 */
+  .cm-table tr::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .cm-table td {
+    order: 4;
+    min-width: 0;
+    padding: 0;
+    color: var(--text-2);
+    border: 0;
+    font-size: 0.8125rem;
+    white-space: normal;
+  }
+
+  /* 沒有內容的欄位不顯示 */
+  .cm-table td:empty {
+    display: none;
+  }
+
+  .cm-table .cm-cell-date {
+    order: 1;
+    color: var(--text);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cm-table .cm-cell-actions {
+    order: 1;
+    margin-left: auto;
+  }
+
+  /* 沒有表頭，所以在數值前面補上名稱，例如「鈣 415」 */
+  .cm-table .cm-cell-value {
+    order: 3;
+    font-size: 0.9375rem;
+  }
+
+  .cm-value::before {
+    content: attr(data-name) " ";
+  }
+
+  .cm-table .cm-cell-kit {
+    order: 5;
+    flex-basis: 100%;
+  }
+
+  .cm-table .cm-cell-note {
+    order: 6;
+    flex-basis: 100%;
+    color: var(--text);
+    font-size: 0.875rem;
+  }
+
+  /* 手指點得到的按鈕大小 */
+  .cm-table button.small {
+    min-height: 36px;
+    padding: 4px 14px;
+    font-size: 0.875rem;
+  }
+
+  .cm-table tr.editing {
+    margin: 0 -8px;
+    padding-left: 8px;
+    padding-right: 8px;
+    background: var(--accent-soft);
+    border-radius: 10px;
+  }
+}
+
+/* 切換分頁時淡入，動畫的內容寫在 style.css。使用者要求減少動態效果時不套用 */
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .ca-mg > [data-cm-view] {
+    animation: fade-in 0.18s ease-out;
+  }
+}

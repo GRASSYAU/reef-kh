@@ -19,8 +19,11 @@
   <meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)">
 
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ca-mg.css">
   <!-- type="module"：讓 app.js 可以用 import 載入其他 JS 檔，而且會等 HTML 解析完才執行 -->
   <script type="module" src="js/app.js"></script>
+  <!-- 鈣鎂分頁：跟 KH 各自獨立，放在自己的檔案裡 -->
+  <script type="module" src="js/ca-mg/app.js"></script>
 </head>
 <!-- data-view：手機上一次只顯示一個分頁，這裡記錄目前顯示的是哪一個。電腦上所有區塊都會顯示 -->
 <body data-view="record">
@@ -28,6 +31,12 @@
        iOS 26 起，主畫面的 App 會被系統在狀態列下方蓋上一層模糊；最上緣有這個元素，系統就不會套用。
        樣式與說明在 style.css 的「畫面最上緣的色條」 -->
   <div class="edge-strip" aria-hidden="true"></div>
+
+  <!-- 切換 KH 與鈣鎂。打開網頁時一律先顯示 KH -->
+  <nav class="module-switch" aria-label="切換紀錄項目">
+    <button type="button" data-module="kh" aria-pressed="true">KH</button>
+    <button type="button" data-module="ca-mg" aria-pressed="false">鈣鎂</button>
+  </nav>
 
   <header class="app-header">
     <div class="app-title">
@@ -288,6 +297,9 @@
       </div>
     </section>
   </main>
+
+  <!-- 鈣鎂分頁：內容由 js/ca-mg/app.js 產生，按下上方的「鈣鎂」才顯示 -->
+  <div id="ca-mg" class="ca-mg" hidden></div>
 
   <!-- 手機才顯示的底部分頁列 -->
   <nav class="tab-bar" aria-label="主要分頁">
