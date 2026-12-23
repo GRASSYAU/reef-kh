@@ -137,6 +137,6 @@
   {"id": "mxubaai4fsir", "date": "2026-12-19", "time": "19:06", "kh": 7.3, "dose_ml": 24, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": 10, "water_change_timing": "after", "event": "", "note": "重測一次"},
   {"id": "mxvqkz11286z", "date": "2026-12-20", "time": "18:30", "kh": 7.3, "dose_ml": 24, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""},
   {"id": "mxx6jfztu1bb", "date": "2026-12-21", "time": "19:16", "kh": 7.3, "dose_ml": 24, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""},
-  {"id": "mxyjf7ubbh9t", "date": "2026-12-22", "time": "18:04", "kh": 7.2, "dose_ml": 24, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": ""},
+  {"id": "mxyjf7ubbh9t", "date": "2026-12-22", "time": "18:04", "kh": 7.2, "dose_ml": 24, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "添加私調微量元素3-5ml", "note": ""},
   {"id": "mxzy7v4xfql5", "date": "2026-12-23", "time": "17:46", "kh": 7.8, "dose_ml": 24, "type": "tank", "method": "hanna", "exclude": false, "water_change_l": null, "water_change_timing": "", "event": "", "note": "我覺得有異常，昨天有添加私人調的微量元素大約3-5ml，沒特別注意"}
 ]
