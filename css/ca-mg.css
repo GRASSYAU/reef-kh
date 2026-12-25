@@ -141,7 +141,6 @@ body[data-module="ca-mg"] > .tab-bar {
   grid-column: span 2;
 }
 
-.cm-form > .cm-estimate,
 .cm-form > .form-actions {
   grid-column: 1 / -1;
 }
@@ -230,23 +229,6 @@ body[data-module="ca-mg"] > .tab-bar {
   outline-offset: 1px;
 }
 
-/* 補鈣、補鎂：估算會上升多少。超過瓶身標示的每日上限時變成紅色 */
-.cm-estimate {
-  margin: 0;
-  padding: 8px 12px;
-  color: var(--text-2);
-  background: var(--field);
-  border-radius: 10px;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.cm-estimate.over {
-  color: var(--error);
-  background: var(--error-bg);
-  font-weight: 600;
-}
-
 /* ---------- 圖表 ---------- */
 
 /* 電腦：鈣和鎂並排 */
@@ -256,10 +238,9 @@ body[data-module="ca-mg"] > .tab-bar {
   gap: 0 16px;
 }
 
-/* 以下是 chart.js 產生的 SVG 元素樣式。缸水是藍色圓點，新海水是橘色菱形，添加是灰色三角形 */
+/* 以下是 chart.js 產生的 SVG 元素樣式。缸水是藍色圓點，新海水是橘色菱形 */
 .cm-mark-tank { fill: var(--kh); }
 .cm-mark-new { fill: var(--dose); }
-.cm-mark-dose { fill: var(--text-2); }
 
 /* 外面留一圈底色，疊在一起或壓在線上時才分得開 */
 .cm-point {
@@ -326,14 +307,10 @@ tr.editing .cm-value {
   display: block;
 }
 
-/* 內容較長的欄位允許換行 */
-.cm-cell-additive,
-.cm-cell-note {
-  white-space: normal;
-}
-
+/* 備註可能比較長，允許換行 */
 .cm-cell-note {
   min-width: 6em;
+  white-space: normal;
 }
 
 .cm-list-actions {
