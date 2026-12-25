@@ -5,32 +5,25 @@
 // 欄位跟 KH 不同，所以整理與比較的部分在這裡另外寫；
 // 跟欄位無關的部分（產生 id、記錄一項變更、計算筆數、下載檔案）直接使用 storage.js 的。
 //
-// 紀錄有兩種，用 kind 分辨：
+// 一筆測量紀錄的欄位：
 //
-//   kind: 'test' 測量
-//     date                'YYYY-MM-DD'
-//     time                'HH:MM'，沒記就是 ''
-//     ca、mg              鈣、鎂的讀值（ppm），沒測的那一項是 null
-//     sample              'tank' 缸水、'new_saltwater' 新海水
-//     water_change_timing 'before' 換水前、'after' 換水後，都不是就是 ''。新海水一律是 ''
-//     ca_reagent、ca_expiry、mg_reagent、mg_expiry
-//                         試劑的品牌與效期（'YYYY-MM'）。沒測的那一項是 ''
-//     note                備註
-//
-//   kind: 'dose' 添加
-//     date、time、note    同上
-//     element             'ca' 補鈣、'mg' 補鎂
-//     additive            添加物的產品名稱
-//     dose_ml             原液用量（mL）
+//   kind                固定是 'test'（測量）
+//   date                'YYYY-MM-DD'
+//   time                'HH:MM'，沒記就是 ''
+//   ca、mg              鈣、鎂的讀值（ppm），沒測的那一項是 null
+//   sample              'tank' 缸水、'new_saltwater' 新海水
+//   water_change_timing 'before' 換水前、'after' 換水後，都不是就是 ''。新海水一律是 ''
+//   ca_reagent、ca_expiry、mg_reagent、mg_expiry
+//                       試劑的品牌與效期（'YYYY-MM'）。沒測的那一項是 ''
+//   note                備註
 
 import { emptyChanges, countChanges } from '../storage.js';
-import { DATA_FILE, ELEMENTS } from './config.js';
+import { DATA_FILE } from './config.js';
 
 export const CHANGES_KEY = 'reef-kh:camg-pending';
 const BASE_KEY = 'reef-kh:camg-base';
 
 // 畫面上的名稱
-export const CATEGORY_LABELS = { test: '測量', ca: '補鈣', mg: '補鎂' };
 export const SAMPLE_LABELS = { tank: '缸水', new_saltwater: '新海水' };
 export const TIMING_LABELS = { before: '換水前', after: '換水後' };
 
@@ -64,58 +57,34 @@ function numberOrNull(value) {
 
 // 把一筆紀錄補齊成完整、固定順序的欄位
 export function normalizeRecord(record) {
-  const common = {
+  if (record.kind !== 'test') {
+    return record; // 不認得的種類：原樣保留，寫回資料檔時才不會遺失
+  }
+  const ca = numberOrNull(record.ca);
+  const mg = numberOrNull(record.mg);
+  const sample = record.sample === 'new_saltwater' ? 'new_saltwater' : 'tank';
+  return {
     id: record.id ?? '',
     kind: record.kind,
     date: record.date ?? '',
     time: record.time ?? '',
+    ca,
+    mg,
+    sample,
+    water_change_timing: sample === 'tank' ? (record.water_change_timing ?? '') : '',
+    ca_reagent: ca === null ? '' : (record.ca_reagent ?? ''),
+    ca_expiry: ca === null ? '' : (record.ca_expiry ?? ''),
+    mg_reagent: mg === null ? '' : (record.mg_reagent ?? ''),
+    mg_expiry: mg === null ? '' : (record.mg_expiry ?? ''),
+    note: record.note ?? '',
   };
-
-  if (record.kind === 'test') {
-    const ca = numberOrNull(record.ca);
-    const mg = numberOrNull(record.mg);
-    const sample = record.sample === 'new_saltwater' ? 'new_saltwater' : 'tank';
-    return {
-      ...common,
-      ca,
-      mg,
-      sample,
-      water_change_timing: sample === 'tank' ? (record.water_change_timing ?? '') : '',
-      ca_reagent: ca === null ? '' : (record.ca_reagent ?? ''),
-      ca_expiry: ca === null ? '' : (record.ca_expiry ?? ''),
-      mg_reagent: mg === null ? '' : (record.mg_reagent ?? ''),
-      mg_expiry: mg === null ? '' : (record.mg_expiry ?? ''),
-      note: record.note ?? '',
-    };
-  }
-
-  if (record.kind === 'dose') {
-    return {
-      ...common,
-      element: record.element ?? '',
-      additive: record.additive ?? '',
-      dose_ml: numberOrNull(record.dose_ml),
-      note: record.note ?? '',
-    };
-  }
-
-  // 不認得的種類：原樣保留，寫回資料檔時才不會遺失
-  return record;
 }
 
-// 紀錄屬於畫面上的哪一類：'test' 測量、'ca' 補鈣、'mg' 補鎂。
-// 內容不完整、無法顯示的（例如手動編輯時打錯）回傳 null，不顯示但仍保留在資料檔裡
-export function categoryOf(record) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(record.date) || Number.isNaN(timeOf(record))) {
-    return null;
-  }
-  if (record.kind === 'test') {
-    return record.ca !== null || record.mg !== null ? 'test' : null;
-  }
-  if (record.kind === 'dose') {
-    return Object.hasOwn(ELEMENTS, record.element) && record.dose_ml !== null ? record.element : null;
-  }
-  return null;
+// 是不是可以顯示的測量紀錄。內容不完整的（例如手動編輯時打錯）不顯示，但仍保留在資料檔裡
+export function isTest(record) {
+  return record.kind === 'test'
+    && /^\d{4}-\d{2}-\d{2}$/.test(record.date) && !Number.isNaN(timeOf(record))
+    && (record.ca !== null || record.mg !== null);
 }
 
 // 紀錄的時間點（毫秒），用來排序與畫圖。沒記時間（或時間格式不對）的當成中午；日期不對時是 NaN
@@ -299,24 +268,8 @@ export function cleanChanges(base, changes) {
 // 某一種元素的最新測量；沒有時回傳 undefined。sample：只找某一種水樣，不指定就是都可以
 export function latestTest(records, element, sample) {
   return records.findLast((record) => (
-    categoryOf(record) === 'test' && record[element] !== null && (sample === undefined || record.sample === sample)
+    isTest(record) && record[element] !== null && (sample === undefined || record.sample === sample)
   ));
-}
-
-// 最近一次補鈣或補鎂；沒有時回傳 undefined
-export function latestDose(records, element) {
-  return records.findLast((record) => categoryOf(record) === element);
-}
-
-// 某一天已經補了幾 mL。exceptId：不計入的那一筆（正在編輯的紀錄）
-export function doseTotal(records, element, date, additive, exceptId) {
-  const total = records
-    .filter((record) => (
-      categoryOf(record) === element && record.date === date
-      && record.additive === additive && record.id !== exceptId
-    ))
-    .reduce((sum, record) => sum + record.dose_ml, 0);
-  return Math.round(total * 100) / 100; // 避免 0.1 + 0.2 = 0.30000000000000004 這類小數誤差
 }
 
 
@@ -349,19 +302,18 @@ function csvCell(value, isText = false) {
   return text;
 }
 
-// 轉成可以用 Excel 開啟的 CSV。測量與添加放在同一張表，用「類型」欄篩選
+// 轉成可以用 Excel 開啟的 CSV
 export function toCsvText(records) {
   const header = [
-    '日期', '時間', '類型', '鈣 (ppm)', '鎂 (ppm)', '樣本', '換水',
-    '鈣試劑', '鈣試劑效期', '鎂試劑', '鎂試劑效期', '添加物', '原液用量 (mL)', '備註',
+    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '換水',
+    '鈣試劑', '鈣試劑效期', '鎂試劑', '鎂試劑效期', '備註',
   ];
 
   const lines = records
-    .filter((record) => categoryOf(record) !== null)
+    .filter(isTest)
     .map((record) => [
       csvCell(record.date),
       csvCell(record.time),
-      csvCell(CATEGORY_LABELS[categoryOf(record)]),
       csvCell(record.ca),
       csvCell(record.mg),
       csvCell(SAMPLE_LABELS[record.sample]),
@@ -370,8 +322,6 @@ export function toCsvText(records) {
       csvCell(record.ca_expiry),
       csvCell(record.mg_reagent, true),
       csvCell(record.mg_expiry),
-      csvCell(record.additive, true),
-      csvCell(record.dose_ml),
       csvCell(record.note, true),
     ].join(','));
 

@@ -2,21 +2,19 @@
 //
 //   缸水    藍色圓點，用線連起來（同一缸水的連續變化）
 //   新海水  橘色菱形，只畫點不連線（每次調的水是獨立的，連起來沒有意義）
-//   添加    圖下方的灰色三角形，旁邊的數字是當天一共用了幾 mL
 //
 // 除了顏色，形狀也不同，分不清楚顏色的人也看得出來。
 // 格線、刻度、提示框的樣式沿用 KH 圖表的 class，維持一致的外觀
 
 import { DAY_MS, formatDateWithWeekday } from '../data.js';
 import { ELEMENTS } from './config.js';
-import { CATEGORY_LABELS, SAMPLE_LABELS, TIMING_LABELS, categoryOf, timeOf } from './store.js';
+import { SAMPLE_LABELS, TIMING_LABELS, isTest, timeOf } from './store.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // 圖表四周留白（像素）：左邊放 Y 軸刻度，右邊放最後一點的數值，下面放日期
 const MARGIN = { top: 12, right: 40, bottom: 28, left: 42 };
 const PLOT_HEIGHT = 168;
-const DOSE_BAND = 24;      // 添加標記那一列的高度
 const X_PADDING = 8;       // 第一點與最後一點離圖的左右邊緣留一點距離
 const MIN_TICK_GAP = 44;   // X 軸相鄰兩個日期最少要隔幾個像素
 const MIN_SPAN_DAYS = 14;  // 紀錄很少時，X 軸至少涵蓋這麼多天，才不會只有一天寬
@@ -48,21 +46,15 @@ function htmlEl(name, className, text) {
   return el;
 }
 
-// 圖上的標記：'tank' 圓點、'new_saltwater' 菱形、'dose' 三角形
-function createMark(kind, cx, cy, size) {
-  if (kind === 'tank') {
+// 圖上的標記：'tank' 圓點、'new_saltwater' 菱形
+function createMark(sample, cx, cy, size) {
+  if (sample === 'tank') {
     return svgEl('circle', { class: 'cm-point cm-mark-tank', cx, cy, r: size });
   }
-  if (kind === 'new_saltwater') {
-    const r = size + 1; // 菱形的面積比同半徑的圓小，稍微放大看起來才一樣大
-    return svgEl('path', {
-      class: 'cm-point cm-mark-new',
-      d: `M${cx},${cy - r} L${cx + r},${cy} L${cx},${cy + r} L${cx - r},${cy} Z`,
-    });
-  }
+  const r = size + 1; // 菱形的面積比同半徑的圓小，稍微放大看起來才一樣大
   return svgEl('path', {
-    class: 'cm-mark-dose',
-    d: `M${cx},${cy - size} L${cx + size},${cy + size} L${cx - size},${cy + size} Z`,
+    class: 'cm-point cm-mark-new',
+    d: `M${cx},${cy - r} L${cx + r},${cy} L${cx},${cy + r} L${cx - r},${cy} Z`,
   });
 }
 
@@ -72,7 +64,7 @@ export function createKey(kind) {
   if (kind === 'tank-line') {
     svg.append(svgEl('line', { class: 'cm-line', x1: 1, x2: 17, y1: 6, y2: 6 }), createMark('tank', 9, 6, 4.5));
   } else {
-    svg.append(createMark(kind, 9, 6, kind === 'dose' ? 4 : 4.5));
+    svg.append(createMark(kind, 9, 6, 4.5));
   }
   return svg;
 }
@@ -116,32 +108,23 @@ export function createChart({ box, area, tooltip, legend, element }) {
   // ----- 整理要畫的資料 -----
 
   function prepare(records) {
-    const visible = records.filter((record) => categoryOf(record) !== null);
-    const tests = visible.filter((record) => categoryOf(record) === 'test' && record[element] !== null);
-    const doses = visible.filter((record) => categoryOf(record) === element);
+    const visible = records.filter(isTest);
+    const tests = visible.filter((record) => record[element] !== null);
 
     // 依日期分組：同一天的紀錄在圖上幾乎疊在一起，所以查看數值時以「天」為單位，一次列出當天全部
     const days = new Map();
-    const dayOf = (record) => {
+    tests.forEach((record) => {
       if (!days.has(record.date)) {
-        days.set(record.date, { date: record.date, tests: [], doses: [] });
+        days.set(record.date, { date: record.date, tests: [] });
       }
-      return days.get(record.date);
-    };
-    tests.forEach((record) => dayOf(record).tests.push(record));
-    doses.forEach((record) => dayOf(record).doses.push(record));
+      days.get(record.date).tests.push(record);
+    });
 
-    // 時間範圍用全部紀錄計算，鈣和鎂兩張圖的日期才會對齊
+    // 時間範圍用鈣和鎂的全部紀錄計算，兩張圖的日期才會對齊
     const times = visible.map(timeOf);
     const end = Math.max(...times);
     const start = Math.min(...times, end - MIN_SPAN_DAYS * DAY_MS);
-    return {
-      tests,
-      doses,
-      days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
-      start,
-      end,
-    };
+    return { tests, days: [...days.values()], start, end };
   }
 
   // ----- 圖例：只列出實際出現的項目 -----
@@ -153,9 +136,6 @@ export function createChart({ box, area, tooltip, legend, element }) {
     }
     if (data.tests.some((record) => record.sample === 'new_saltwater')) {
       items.push(['new_saltwater', SAMPLE_LABELS.new_saltwater]);
-    }
-    if (data.tests.length > 0 && data.doses.length > 0) {
-      items.push(['dose', `${CATEGORY_LABELS[element]} (mL)`]);
     }
     legend.replaceChildren(...items.map(([kind, text]) => {
       const li = document.createElement('li');
@@ -183,8 +163,7 @@ export function createChart({ box, area, tooltip, legend, element }) {
     const right = width - MARGIN.right;
     const top = MARGIN.top;
     const bottom = top + PLOT_HEIGHT;
-    const baseline = bottom + (data.doses.length > 0 ? DOSE_BAND : 0);
-    const height = baseline + MARGIN.bottom;
+    const height = bottom + MARGIN.bottom;
     const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, height, 'aria-hidden': 'true' });
 
     const ticks = yTicks(data.tests.map((record) => record[element]), gridSteps);
@@ -193,11 +172,10 @@ export function createChart({ box, area, tooltip, legend, element }) {
     const y = (value) => bottom - ((value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * PLOT_HEIGHT;
 
     drawYAxis(svg, ticks, y, left, right);
-    drawXAxis(svg, x, baseline);
-    drawDoses(svg, x, bottom + 13);
+    drawXAxis(svg, x, bottom);
 
     // 查看數值時的垂直線，平常隱藏。先加進去，才會在資料點的下層
-    const crosshair = svgEl('line', { class: 'crosshair', y1: top, y2: baseline, visibility: 'hidden' });
+    const crosshair = svgEl('line', { class: 'crosshair', y1: top, y2: bottom, visibility: 'hidden' });
     svg.append(crosshair);
     drawTests(svg, x, y, xSpan);
 
@@ -257,7 +235,7 @@ export function createChart({ box, area, tooltip, legend, element }) {
     return ticks;
   }
 
-  function drawXAxis(svg, x, baseline) {
+  function drawXAxis(svg, x, bottom) {
     let limit = Infinity; // 上一個標籤（在右邊）的左緣
     dateTicks(x).forEach((time) => {
       const date = new Date(time);
@@ -272,22 +250,7 @@ export function createChart({ box, area, tooltip, legend, element }) {
         return; // 會碰到右邊的標籤：跳過
       }
       limit = px - halfWidth;
-      svg.append(svgEl('text', { class: 'tick', x: px, y: baseline + 20, 'text-anchor': 'middle' }, label));
-    });
-  }
-
-  // 添加標記：一天一個三角形，旁邊是當天合計的 mL。數字會碰到下一個三角形時不顯示，查看時才列出
-  function drawDoses(svg, x, py) {
-    const marks = data.days.filter((day) => day.doses.length > 0).map((day) => ({
-      px: x(day.doses.reduce((sum, record) => sum + timeOf(record), 0) / day.doses.length),
-      text: String(Math.round(day.doses.reduce((sum, record) => sum + record.dose_ml, 0) * 100) / 100),
-    }));
-    marks.forEach(({ px, text }, i) => {
-      svg.append(createMark('dose', px, py, 4.5));
-      const next = marks[i + 1];
-      if (!next || px + 8 + text.length * DIGIT_WIDTH + 4 < next.px - 5) {
-        svg.append(svgEl('text', { class: 'tick', x: px + 8, y: py + 4.5 }, text));
-      }
+      svg.append(svgEl('text', { class: 'tick', x: px, y: bottom + 20, 'text-anchor': 'middle' }, label));
     });
   }
 
@@ -336,9 +299,8 @@ export function createChart({ box, area, tooltip, legend, element }) {
   // ----- 查看某一天的數值 -----
 
   // 某一天在圖上的位置：當天所有紀錄的平均位置
-  function dayX(day) {
-    const records = [...day.tests, ...day.doses];
-    return view.x(records.reduce((sum, record) => sum + timeOf(record), 0) / records.length);
+  function dayX({ tests }) {
+    return view.x(tests.reduce((sum, record) => sum + timeOf(record), 0) / tests.length);
   }
 
   function showDay(index) {
@@ -368,9 +330,9 @@ export function createChart({ box, area, tooltip, legend, element }) {
   }
 
   // 提示框的一列：小圖示、數值（粗體）、說明
-  function tipRow(kind, value, label) {
+  function tipRow(sample, value, label) {
     const row = htmlEl('div', 'tip-row');
-    row.append(createKey(kind), htmlEl('strong', '', value), htmlEl('span', '', label));
+    row.append(createKey(sample), htmlEl('strong', '', value), htmlEl('span', '', label));
     return row;
   }
 
@@ -381,9 +343,6 @@ export function createChart({ box, area, tooltip, legend, element }) {
       const label = [SAMPLE_LABELS[record.sample], TIMING_LABELS[record.water_change_timing], record.time];
       tooltip.append(tipRow(record.sample, `${record[element]} ppm`, label.filter(Boolean).join(' · ')));
     });
-    day.doses.forEach((record) => {
-      tooltip.append(tipRow('dose', `${record.dose_ml} mL`, [CATEGORY_LABELS[element], record.time].filter(Boolean).join(' · ')));
-    });
 
     // 試劑：同一盒只列一次。Set 是「不重複的集合」
     const kits = new Set(day.tests.map((record) => {
@@ -393,7 +352,7 @@ export function createChart({ box, area, tooltip, legend, element }) {
     kits.delete('');
     kits.forEach((text) => tooltip.append(htmlEl('div', 'tip-date', text)));
 
-    const notes = [...day.tests, ...day.doses].map((record) => record.note).filter(Boolean);
+    const notes = day.tests.map((record) => record.note).filter(Boolean);
     if (notes.length > 0) {
       const list = htmlEl('ul', 'tip-list');
       notes.forEach((note) => list.append(htmlEl('li', '', note)));
