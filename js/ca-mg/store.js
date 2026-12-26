@@ -13,6 +13,7 @@
 //   ca、mg              鈣、鎂的讀值（ppm），沒測的那一項是 null
 //   sample              'tank' 缸水、'new_saltwater' 新海水
 //   water_change_timing 'before' 換水前、'after' 換水後，都不是就是 ''。新海水一律是 ''
+//   water_change_l      換水量（公升）。只有換水後才有，沒有時不寫這一欄
 //   ca_reagent、ca_expiry、mg_reagent、mg_expiry
 //                       試劑的品牌與效期（'YYYY-MM'）。沒測的那一項是 ''
 //   note                備註
@@ -26,6 +27,13 @@ const BASE_KEY = 'reef-kh:camg-base';
 // 畫面上的名稱
 export const SAMPLE_LABELS = { tank: '缸水', new_saltwater: '新海水' };
 export const TIMING_LABELS = { before: '換水前', after: '換水後' };
+
+// 換水的說明，例如「換水後 10 L」。沒有換水時是空字串。
+// \u00A0 是不換行空格：空間不夠時，數字和單位才不會被拆成兩行
+export function describeWaterChange(record) {
+  const timing = TIMING_LABELS[record.water_change_timing] ?? '';
+  return record.water_change_l ? `${timing} ${record.water_change_l}\u00A0L` : timing;
+}
 
 
 // ===== 讀取網站上的資料檔 =====
@@ -63,6 +71,8 @@ export function normalizeRecord(record) {
   const ca = numberOrNull(record.ca);
   const mg = numberOrNull(record.mg);
   const sample = record.sample === 'new_saltwater' ? 'new_saltwater' : 'tank';
+  const timing = sample === 'tank' ? (record.water_change_timing ?? '') : '';
+  const liters = timing === 'after' ? numberOrNull(record.water_change_l) : null;
   return {
     id: record.id ?? '',
     kind: record.kind,
@@ -71,7 +81,9 @@ export function normalizeRecord(record) {
     ca,
     mg,
     sample,
-    water_change_timing: sample === 'tank' ? (record.water_change_timing ?? '') : '',
+    water_change_timing: timing,
+    // 沒有換水量就不寫這一欄：以前的紀錄沒有這一欄，寫回資料檔時才會跟原本一模一樣
+    ...(liters > 0 ? { water_change_l: liters } : {}),
     ca_reagent: ca === null ? '' : (record.ca_reagent ?? ''),
     ca_expiry: ca === null ? '' : (record.ca_expiry ?? ''),
     mg_reagent: mg === null ? '' : (record.mg_reagent ?? ''),
@@ -305,7 +317,7 @@ function csvCell(value, isText = false) {
 // 轉成可以用 Excel 開啟的 CSV
 export function toCsvText(records) {
   const header = [
-    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '換水',
+    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '換水', '換水量 (L)',
     '鈣試劑', '鈣試劑效期', '鎂試劑', '鎂試劑效期', '備註',
   ];
 
@@ -318,6 +330,7 @@ export function toCsvText(records) {
       csvCell(record.mg),
       csvCell(SAMPLE_LABELS[record.sample]),
       csvCell(TIMING_LABELS[record.water_change_timing]),
+      csvCell(record.water_change_l),
       csvCell(record.ca_reagent, true),
       csvCell(record.ca_expiry),
       csvCell(record.mg_reagent, true),

@@ -8,7 +8,7 @@
 
 import { DAY_MS, formatDateWithWeekday } from '../data.js';
 import { ELEMENTS } from './config.js';
-import { SAMPLE_LABELS, TIMING_LABELS, isTest, timeOf } from './store.js';
+import { SAMPLE_LABELS, describeWaterChange, isTest, timeOf } from './store.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -340,7 +340,7 @@ export function createChart({ box, area, tooltip, legend, element }) {
     tooltip.replaceChildren(htmlEl('div', 'tip-date', formatDateWithWeekday(day.date)));
 
     day.tests.forEach((record) => {
-      const label = [SAMPLE_LABELS[record.sample], TIMING_LABELS[record.water_change_timing], record.time];
+      const label = [SAMPLE_LABELS[record.sample], describeWaterChange(record), record.time];
       tooltip.append(tipRow(record.sample, `${record[element]} ppm`, label.filter(Boolean).join(' · ')));
     });
 

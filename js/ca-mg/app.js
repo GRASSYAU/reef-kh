@@ -1,7 +1,7 @@
 // 鈣鎂分頁的主程式：切換 KH／鈣鎂、管理鈣鎂的資料，處理表單、分頁、同步與匯出
 //
 // 跟 KH 的 app.js 各自獨立：有自己的資料檔與暫存，不會讀寫 KH 的紀錄。
-// 兩邊共用的只有 GitHub 權杖、「自動同步」的開關，以及 config.js 裡的存放庫；
+// 兩邊共用的只有 GitHub 權杖、「自動同步」的開關，以及 config.js 裡的水量與存放庫；
 // 這裡只讀取，不會修改。
 
 import { formatDateWithWeekday } from '../data.js';
@@ -44,6 +44,7 @@ const formMessage = $('#cm-form-message');
 const submitButton = $('#cm-submit');
 const cancelButton = $('#cm-cancel');
 const timeClearButton = $('#cm-time-clear');
+const waterField = $('#cm-water');
 const moreToggle = $('#cm-more-toggle');
 const moreFields = $('#cm-more');
 const tabButtons = root.querySelectorAll('[data-cm-tab]');
@@ -313,6 +314,7 @@ function updateFormState() {
     }
     radio.disabled = isFresh;
   });
+  waterField.hidden = fields.water_change_timing.value !== 'after'; // 換水後才需要填換水量
   renderMoreSummary();
 }
 
@@ -380,6 +382,7 @@ function startEdit(record) {
   fields.time.value = record.time;
   fields.sample.value = record.sample;
   fields.water_change_timing.value = record.water_change_timing;
+  fields.water_change_l.value = record.water_change_l ?? '';
   fields.note.value = record.note;
   Object.keys(ELEMENTS).forEach((element) => {
     fields[element].value = record[element] ?? '';
@@ -435,6 +438,13 @@ function validateForm() {
     return { field: fields.ca, message: '鈣和鎂至少要填一項。' };
   }
 
+  // 換水後一定要填換水量。沒填或填的不是數字時，value 是空字串，轉成數字是 0，一樣會被擋下
+  const water = fields.water_change_l;
+  const liters = Number(water.value);
+  if (!waterField.hidden && (liters < Number(water.min) || liters > Number(water.max))) {
+    return { field: water, message: `換水量請輸入 ${water.min} 到 ${water.max} 之間的數值（L）。` };
+  }
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date.value)) {
     return { field: fields.date, message: '請選擇日期。' };
   }
@@ -453,7 +463,7 @@ function validateForm() {
 }
 
 // 把表單欄位的內容組成一筆紀錄（還沒有 id）。
-// 沒填讀值的那一項，normalizeRecord 會把它的試劑與效期也清空
+// 沒填讀值的那一項，normalizeRecord 會把它的試劑與效期也清空；不是換水後的，會拿掉換水量
 function readForm() {
   return normalizeRecord({
     kind: 'test',
@@ -463,6 +473,7 @@ function readForm() {
     mg: fields.mg.value,
     sample: fields.sample.value,
     water_change_timing: fields.water_change_timing.value,
+    water_change_l: fields.water_change_l.value,
     ca_reagent: fields.ca_reagent.value.trim(),
     ca_expiry: fields.ca_expiry.value.trim(),
     mg_reagent: fields.mg_reagent.value.trim(),

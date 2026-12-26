@@ -1,9 +1,10 @@
 // 鈣鎂分頁的畫面：建立版面，以及把資料變成摘要、最近的紀錄與表格
 // 這個檔案只負責「顯示」，不會修改資料
 
+import { TANK_LITERS } from '../config.js';
 import { formatShortDate, formatDateWithWeekday } from '../data.js';
 import { ELEMENTS } from './config.js';
-import { SAMPLE_LABELS, TIMING_LABELS, isTest, latestTest } from './store.js';
+import { SAMPLE_LABELS, TIMING_LABELS, describeWaterChange, isTest, latestTest } from './store.js';
 import { createKey } from './chart.js';
 
 const ELEMENT_KEYS = Object.keys(ELEMENTS); // ['ca', 'mg']
@@ -62,6 +63,11 @@ function recordForm() {
       ${values.join('')}
       ${radioGroup('樣本', 'sample', Object.entries(SAMPLE_LABELS))}
       ${radioGroup('換水', 'water_change_timing', [['', '無'], ...Object.entries(TIMING_LABELS)])}
+      <!-- 換水量：選「換水後」才顯示。最多就是整套系統的水量 -->
+      <label id="cm-water" class="cm-water" hidden>
+        <span>水量</span>
+        <span class="cm-liters"><input type="number" name="water_change_l" min="0.5" max="${TANK_LITERS}" step="0.5" inputmode="decimal" placeholder="例如 10"><span>L</span></span>
+      </label>
 
       <!-- 手機才顯示：顯示會一起存入的日期、時間等，按下去展開或收起其他欄位 -->
       <button type="button" id="cm-more-toggle" class="more-toggle" aria-expanded="false">
@@ -324,7 +330,7 @@ export function renderTable(container, records, { kinds, editingId, limit, onEdi
     sample.append(sampleTag(record));
     tr.append(
       sample,
-      el('td', '', TIMING_LABELS[record.water_change_timing]),
+      el('td', 'cm-cell-water', describeWaterChange(record)),
       el('td', 'cm-cell-kit', describeKits(record) || undefined),
     );
 

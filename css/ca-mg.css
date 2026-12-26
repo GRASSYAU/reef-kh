@@ -229,6 +229,27 @@ body[data-module="ca-mg"] > .tab-bar {
   outline-offset: 1px;
 }
 
+/* 換水量：固定在最後一欄，也就是「換水」的正下方，出現時才不會把後面的欄位往旁邊擠 */
+.cm-form > .cm-water {
+  grid-column: -2 / -1;
+}
+
+/* 單位「L」疊在輸入框的右邊，輸入框要留出空間，數字才不會被蓋到 */
+.cm-liters {
+  position: relative;
+}
+
+.cm-liters input {
+  padding-right: 34px;
+}
+
+.cm-liters span {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+}
+
 /* ---------- 圖表 ---------- */
 
 /* 電腦：鈣和鎂並排 */
@@ -262,6 +283,16 @@ body[data-module="ca-mg"] > .tab-bar {
   stroke-width: 3;
   stroke-linejoin: round;
   paint-order: stroke;
+}
+
+/* 提示框：一行要放得下「1290 ppm 缸水 · 換水後 10 L · 18:40」，所以比 KH 的寬一點。
+   螢幕太窄還是放不下時，只有右邊的說明換行，數值保持完整 */
+.cm-charts .tooltip {
+  max-width: min(300px, 100%);
+}
+
+.cm-charts .tip-row strong {
+  flex: none;
 }
 
 /* ---------- 紀錄表格 ---------- */
@@ -305,6 +336,13 @@ tr.editing .cm-value {
 
 .cm-state {
   display: block;
+}
+
+/* 有換水量時可以分成兩行（「換水後」、「10 L」），表格才不會太寬。
+   keep-all：只在空格的地方換行，不會把「換水後」拆開 */
+.cm-cell-water {
+  white-space: normal;
+  word-break: keep-all;
 }
 
 /* 備註可能比較長，允許換行 */
@@ -400,6 +438,7 @@ tr.editing .cm-value {
            順序（order）2、3 是 style.css 裡儲存按鈕與「更多欄位」按鈕的設定 ----- */
 
   .cm-form > .cm-choice,
+  .cm-form > .cm-water,
   .cm-form > .more-toggle {
     grid-column: 1 / -1;
   }
@@ -417,15 +456,21 @@ tr.editing .cm-value {
     font-weight: 400;
   }
 
-  .cm-choice {
+  .cm-choice,
+  .cm-form label.cm-water {
     flex-direction: row;
     align-items: center;
     gap: 10px;
   }
 
-  .cm-choice > span {
+  .cm-choice > span,
+  .cm-water > span:first-child {
     flex: none;
-    width: 2.4em; /* 「樣本」與「換水」一樣寬，右邊的按鈕才會對齊 */
+    width: 2.4em; /* 「樣本」「換水」「水量」一樣寬，右邊的按鈕與輸入框才會對齊 */
+  }
+
+  .cm-liters {
+    flex: 1;
   }
 
   .cm-segment {
