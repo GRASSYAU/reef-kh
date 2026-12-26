@@ -1,4 +1,5 @@
 [
   {"id": "my2k43cvuexs", "kind": "test", "date": "2026-12-25", "time": "13:35", "ca": 360, "mg": 1200, "sample": "tank", "water_change_timing": "", "ca_reagent": "Salifert", "ca_expiry": "2030-09", "mg_reagent": "Salifert", "mg_expiry": "2029-02", "note": ""},
-  {"id": "my47uzhz73pb", "kind": "test", "date": "2026-12-26", "time": "17:27", "ca": 440, "mg": 1350, "sample": "new_saltwater", "water_change_timing": "", "ca_reagent": "Salifert", "ca_expiry": "2030-09", "mg_reagent": "Salifert", "mg_expiry": "2029-02", "note": "比重1.027，有點調太濃了"}
+  {"id": "my47uzhz73pb", "kind": "test", "date": "2026-12-26", "time": "17:27", "ca": 440, "mg": 1350, "sample": "new_saltwater", "water_change_timing": "", "ca_reagent": "Salifert", "ca_expiry": "2030-09", "mg_reagent": "Salifert", "mg_expiry": "2029-02", "note": "比重1.027，有點調太濃了"},
+  {"id": "my4aygssx8jw", "kind": "test", "date": "2026-12-26", "time": "18:54", "ca": 380, "mg": 1275, "sample": "tank", "water_change_timing": "after", "water_change_l": 10, "ca_reagent": "Salifert", "ca_expiry": "2030-09", "mg_reagent": "Salifert", "mg_expiry": "2029-02", "note": ""}
 ]
