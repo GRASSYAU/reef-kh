@@ -4,8 +4,10 @@
 import { TANK_LITERS } from '../config.js';
 import { formatShortDate, formatDateWithWeekday } from '../data.js';
 import { ELEMENTS } from './config.js';
-import { SAMPLE_LABELS, TIMING_LABELS, describeWaterChange, isTest, latestTest } from './store.js';
-import { createKey } from './chart.js';
+import {
+  SAMPLE_LABELS, TIMING_LABELS, describeWaterChange, isTest, isCounted, latestTest,
+} from './store.js';
+import { createKey, markOf } from './chart.js';
 
 const ELEMENT_KEYS = Object.keys(ELEMENTS); // ['ca', 'mg']
 
@@ -84,6 +86,8 @@ function recordForm() {
         </div>
         ${kits.join('')}
         <label class="cm-wide">備註<input type="text" name="note" maxlength="100" placeholder="例如：上次測完後補鈣 2.8 mL × 3 天"></label>
+        <label class="cm-wide">事件（會在圖上畫出分隔線）<input type="text" name="event" maxlength="20" placeholder="例如：用上一批海水換水"></label>
+        <label class="check cm-wide"><input type="checkbox" name="exclude">異常或可疑讀值，不納入統計</label>
       </div>
       <div class="form-actions">
         <button type="submit" id="cm-submit" class="primary">儲存</button>
@@ -196,12 +200,13 @@ function describeKits(record) {
 
 // ===== 目前狀態 =====
 
-// emptyText：還沒有數值的小卡片要顯示的文字
+// 不納入統計的讀值不算，往前找最近一筆有採用的。emptyText：還沒有數值的小卡片要顯示的文字
 export function renderSummary(root, records, emptyText = '還沒有紀錄') {
+  const counted = records.filter(isCounted);
   const items = ELEMENT_KEYS.map((element) => ({
     name: ELEMENTS[element].name,
-    tank: latestTest(records, element, 'tank'),
-    fresh: latestTest(records, element, 'new_saltwater'),
+    tank: latestTest(counted, element, 'tank'),
+    fresh: latestTest(counted, element, 'new_saltwater'),
     element,
   }));
 
@@ -224,21 +229,22 @@ export function renderSummary(root, records, emptyText = '還沒有紀錄') {
   root.querySelector('#cm-hero').replaceChildren(el('div', 'hero-label', '最新缸水'), values, stats);
 
   // 電腦：一排小卡片
-  const tile = (label, record, element) => {
+  const tile = (label, sample, element) => {
+    const record = latestTest(counted, element, sample);
     const card = el('div', 'tile');
     const value = el('div', 'tile-value', String(record?.[element] ?? '—'));
+    // 有測過，只是都不納入統計時，不能說成「還沒有紀錄」
+    let sub = latestTest(records, element, sample) ? '讀值都已排除' : emptyText;
     if (record) {
       value.append(el('span', 'tile-unit', 'ppm'));
+      sub = [formatShortDate(record.date), TIMING_LABELS[record.water_change_timing]].filter(Boolean).join('，');
     }
-    const sub = record
-      ? [formatShortDate(record.date), TIMING_LABELS[record.water_change_timing]].filter(Boolean).join('，')
-      : emptyText;
     card.append(el('div', 'tile-label', label), value, el('div', 'tile-sub', sub));
     return card;
   };
   root.querySelector('#cm-tiles').replaceChildren(
-    ...items.map(({ name, tank, element }) => tile(`最新${name}（缸水）`, tank, element)),
-    ...items.map(({ name, fresh, element }) => tile(`新海水${name}`, fresh, element)),
+    ...items.map(({ name, element }) => tile(`最新${name}（缸水）`, 'tank', element)),
+    ...items.map(({ name, element }) => tile(`新海水${name}`, 'new_saltwater', element)),
   );
 }
 
@@ -248,7 +254,7 @@ export function renderSummary(root, records, emptyText = '還沒有紀錄') {
 // 缸水或新海水的標示，前面的小圖示跟圖上的標記一樣
 function sampleTag(record) {
   const tag = el('span', 'cm-sample');
-  tag.append(createKey(record.sample), SAMPLE_LABELS[record.sample]);
+  tag.append(createKey(markOf(record)), SAMPLE_LABELS[record.sample]);
   return tag;
 }
 
@@ -264,9 +270,12 @@ export function renderRecent(container, records, kinds, limit = 5) {
       li.append(el('strong', '', `${ELEMENTS[element].name} ${record[element]}`));
     });
 
-    // 右邊：水樣，以及還沒存進專案的提示
+    // 右邊：水樣，以及不納入統計、還沒存進專案的提示
     const side = el('span', 'cm-recent-side');
     side.append(sampleTag(record));
+    if (!isCounted(record)) {
+      side.append(el('span', '', '已排除'));
+    }
     if (kinds.get(record.id) !== 'file') {
       side.append(el('span', '', '尚未儲存'));
     }
@@ -323,6 +332,7 @@ export function renderTable(container, records, { kinds, editingId, limit, onEdi
   const newestFirst = records.slice().reverse();
   (limit > 0 ? newestFirst.slice(0, limit) : newestFirst).forEach((record) => {
     const tr = el('tr', record.id === editingId ? 'editing' : '');
+    tr.classList.toggle('not-counted', !isCounted(record));
     tr.append(el('td', 'cm-cell-date', [record.date, record.time].filter(Boolean).join(' ')));
 
     ELEMENT_KEYS.forEach((element) => tr.append(valueCell(ELEMENTS[element].name, record[element])));
@@ -334,11 +344,17 @@ export function renderTable(container, records, { kinds, editingId, limit, onEdi
       el('td', 'cm-cell-kit', describeKits(record) || undefined),
     );
 
-    // 備註欄：還沒存進專案的，先顯示狀態
+    // 備註欄：先顯示狀態（不納入統計、還沒存進專案）與事件，再顯示備註
     const note = el('td', 'cm-cell-note');
-    const state = { added: '新增，尚未儲存', modified: '已修改，尚未儲存' }[kinds.get(record.id)];
-    if (state) {
-      note.append(el('span', 'cm-state', state));
+    const states = [
+      isCounted(record) ? '' : '已排除',
+      { added: '新增，尚未儲存', modified: '已修改，尚未儲存' }[kinds.get(record.id)],
+    ].filter(Boolean);
+    if (states.length > 0) {
+      note.append(el('span', 'cm-state', states.join('、')));
+    }
+    if (record.event) {
+      note.append(el('span', 'event-tag', `事件：${record.event}`));
     }
     if (record.note) {
       note.append(record.note);

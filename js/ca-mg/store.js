@@ -12,10 +12,12 @@
 //   time                'HH:MM'，沒記就是 ''
 //   ca、mg              鈣、鎂的讀值（ppm），沒測的那一項是 null
 //   sample              'tank' 缸水、'new_saltwater' 新海水
+//   exclude             true 代表異常或可疑讀值，不納入統計。沒有勾選時不寫這一欄
 //   water_change_timing 'before' 換水前、'after' 換水後，都不是就是 ''。新海水一律是 ''
 //   water_change_l      換水量（公升）。只有換水後才有，沒有時不寫這一欄
 //   ca_reagent、ca_expiry、mg_reagent、mg_expiry
 //                       試劑的品牌與效期（'YYYY-MM'）。沒測的那一項是 ''
+//   event               事件，例如「用上一批海水換水」。沒有時不寫這一欄
 //   note                備註
 
 import { emptyChanges, countChanges } from '../storage.js';
@@ -73,6 +75,7 @@ export function normalizeRecord(record) {
   const sample = record.sample === 'new_saltwater' ? 'new_saltwater' : 'tank';
   const timing = sample === 'tank' ? (record.water_change_timing ?? '') : '';
   const liters = timing === 'after' ? numberOrNull(record.water_change_l) : null;
+  // 後來才增加的欄位（不納入統計、換水量、事件）有內容才寫。以前的紀錄沒有這幾欄，寫回資料檔時才會跟原本一模一樣
   return {
     id: record.id ?? '',
     kind: record.kind,
@@ -81,13 +84,14 @@ export function normalizeRecord(record) {
     ca,
     mg,
     sample,
+    ...(record.exclude === true ? { exclude: true } : {}),
     water_change_timing: timing,
-    // 沒有換水量就不寫這一欄：以前的紀錄沒有這一欄，寫回資料檔時才會跟原本一模一樣
     ...(liters > 0 ? { water_change_l: liters } : {}),
     ca_reagent: ca === null ? '' : (record.ca_reagent ?? ''),
     ca_expiry: ca === null ? '' : (record.ca_expiry ?? ''),
     mg_reagent: mg === null ? '' : (record.mg_reagent ?? ''),
     mg_expiry: mg === null ? '' : (record.mg_expiry ?? ''),
+    ...(record.event ? { event: record.event } : {}),
     note: record.note ?? '',
   };
 }
@@ -97,6 +101,11 @@ export function isTest(record) {
   return record.kind === 'test'
     && /^\d{4}-\d{2}-\d{2}$/.test(record.date) && !Number.isNaN(timeOf(record))
     && (record.ca !== null || record.mg !== null);
+}
+
+// 是否採用這筆讀值。勾了「不納入統計」的不算在「最新」的數字與趨勢線裡，但圖表和歷史仍然看得到
+export function isCounted(record) {
+  return record.exclude !== true;
 }
 
 // 紀錄的時間點（毫秒），用來排序與畫圖。沒記時間（或時間格式不對）的當成中午；日期不對時是 NaN
@@ -317,8 +326,8 @@ function csvCell(value, isText = false) {
 // 轉成可以用 Excel 開啟的 CSV
 export function toCsvText(records) {
   const header = [
-    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '換水', '換水量 (L)',
-    '鈣試劑', '鈣試劑效期', '鎂試劑', '鎂試劑效期', '備註',
+    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '不納入統計', '換水', '換水量 (L)',
+    '鈣試劑', '鈣試劑效期', '鎂試劑', '鎂試劑效期', '事件', '備註',
   ];
 
   const lines = records
@@ -329,12 +338,14 @@ export function toCsvText(records) {
       csvCell(record.ca),
       csvCell(record.mg),
       csvCell(SAMPLE_LABELS[record.sample]),
+      csvCell(isCounted(record) ? '' : '是'),
       csvCell(TIMING_LABELS[record.water_change_timing]),
       csvCell(record.water_change_l),
       csvCell(record.ca_reagent, true),
       csvCell(record.ca_expiry),
       csvCell(record.mg_reagent, true),
       csvCell(record.mg_expiry),
+      csvCell(record.event, true),
       csvCell(record.note, true),
     ].join(','));
 
