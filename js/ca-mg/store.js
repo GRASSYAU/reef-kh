@@ -65,11 +65,10 @@ function numberOrNull(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-// 把一筆紀錄補齊成完整、固定順序的欄位
-export function normalizeRecord(record) {
-  if (record.kind !== 'test') {
-    return record; // 不認得的種類：原樣保留，寫回資料檔時才不會遺失
-  }
+// 取出這個版本認得的欄位，補齊成完整、固定的順序。
+// 值是 undefined 的，代表這一筆沒有那一欄，不會寫進資料檔。
+// 以後要增加欄位時，請接在 note 的後面：舊版網頁會把不認得的欄位放在最後，寫回時順序才會一樣
+function knownFields(record) {
   const ca = numberOrNull(record.ca);
   const mg = numberOrNull(record.mg);
   const sample = record.sample === 'new_saltwater' ? 'new_saltwater' : 'tank';
@@ -84,16 +83,34 @@ export function normalizeRecord(record) {
     ca,
     mg,
     sample,
-    ...(record.exclude === true ? { exclude: true } : {}),
+    exclude: record.exclude === true ? true : undefined,
     water_change_timing: timing,
-    ...(liters > 0 ? { water_change_l: liters } : {}),
+    water_change_l: liters > 0 ? liters : undefined,
     ca_reagent: ca === null ? '' : (record.ca_reagent ?? ''),
     ca_expiry: ca === null ? '' : (record.ca_expiry ?? ''),
     mg_reagent: mg === null ? '' : (record.mg_reagent ?? ''),
     mg_expiry: mg === null ? '' : (record.mg_expiry ?? ''),
-    ...(record.event ? { event: record.event } : {}),
+    event: record.event || undefined,
     note: record.note ?? '',
   };
+}
+
+// 取出這個版本不認得的欄位，例如較新版本的網頁才增加的
+function unknownFields(record) {
+  if (record.kind !== 'test') {
+    return {};
+  }
+  const known = knownFields(record);
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !Object.hasOwn(known, key)));
+}
+
+// 把一筆紀錄整理成寫進資料檔的樣子：認得的欄位補齊，不認得的原樣放在最後面，才不會遺失
+export function normalizeRecord(record) {
+  if (record.kind !== 'test') {
+    return record; // 不認得的種類：整筆原樣保留
+  }
+  const fields = { ...knownFields(record), ...unknownFields(record) };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
 // 是不是可以顯示的測量紀錄。內容不完整的（例如手動編輯時打錯）不顯示，但仍保留在資料檔裡
@@ -114,9 +131,10 @@ export function timeOf(record) {
   return Number.isNaN(time) ? Date.parse(`${record.date}T12:00:00Z`) : time;
 }
 
-// 紀錄的內容（不含 id）轉成文字，用來比較兩筆的內容是否相同
+// 紀錄的內容（不含 id）轉成文字，用來比較兩筆的內容是否相同。
+// 只比較認得的欄位：不認得的這個版本不會去改，有沒有都不影響判斷
 function contentText(record) {
-  const { id, ...content } = normalizeRecord(record);
+  const { id, ...content } = record.kind === 'test' ? knownFields(record) : record;
   return JSON.stringify(content);
 }
 
@@ -238,7 +256,8 @@ export function applyChanges(base, changes) {
       return; // 被刪除的：跳過
     }
     const updated = upserts.get(record.id);
-    records.push(updated ?? record);
+    // 修改過的：表單裡沒有的欄位（這個版本不認得的）沿用資料檔裡的，才不會因為編輯而遺失
+    records.push(updated ? { ...updated, ...unknownFields(record) } : record);
     kinds.set(record.id, updated && !isSameContent(updated, record) ? 'modified' : 'file');
     keptContent.add(contentText(updated ?? record));
   });
