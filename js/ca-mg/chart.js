@@ -2,19 +2,23 @@
 //
 //   缸水    藍色圓點，用線連起來（同一缸水的連續變化）
 //   新海水  橘色菱形，只畫點不連線（每次調的水是獨立的，連起來沒有意義）
+//   已排除  灰色 ×，勾了「不納入統計」的讀值，不連線
+//   事件    垂直的分隔線，名稱寫在圖的上方
 //
 // 除了顏色，形狀也不同，分不清楚顏色的人也看得出來。
 // 格線、刻度、提示框的樣式沿用 KH 圖表的 class，維持一致的外觀
 
 import { DAY_MS, formatDateWithWeekday } from '../data.js';
 import { ELEMENTS } from './config.js';
-import { SAMPLE_LABELS, describeWaterChange, isTest, timeOf } from './store.js';
+import { SAMPLE_LABELS, describeWaterChange, isTest, isCounted, timeOf } from './store.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // 圖表四周留白（像素）：左邊放 Y 軸刻度，右邊放最後一點的數值，下面放日期
 const MARGIN = { top: 12, right: 40, bottom: 28, left: 42 };
 const PLOT_HEIGHT = 168;
+const EVENT_ROW = 16;      // 事件名稱每一列的高度
+const MAX_EVENT_ROWS = 3;  // 事件名稱最多排幾列，超過的只畫線
 const X_PADDING = 8;       // 第一點與最後一點離圖的左右邊緣留一點距離
 const MIN_TICK_GAP = 44;   // X 軸相鄰兩個日期最少要隔幾個像素
 const MIN_SPAN_DAYS = 14;  // 紀錄很少時，X 軸至少涵蓋這麼多天，才不會只有一天寬
@@ -46,10 +50,43 @@ function htmlEl(name, className, text) {
   return el;
 }
 
-// 圖上的標記：'tank' 圓點、'new_saltwater' 菱形
-function createMark(sample, cx, cy, size) {
-  if (sample === 'tank') {
+// 12px 的文字有多寬（像素），用來判斷事件的名稱放不放得下。ruler 是只拿來量文字的畫布，不會顯示出來
+const ruler = document.createElement('canvas').getContext('2d');
+function textWidth(text) {
+  if (ruler === null) {
+    return text.length * 12; // 瀏覽器不提供畫布時，用最寬的中文字估計
+  }
+  ruler.font = `12px ${getComputedStyle(document.body).fontFamily}`;
+  return ruler.measureText(text).width;
+}
+
+// 把文字縮短到指定寬度以內，放不下的部分用「…」代替
+function fitText(text, maxWidth) {
+  const chars = [...text];
+  let fitted = text;
+  while (chars.length > 1 && textWidth(fitted) > maxWidth) {
+    chars.pop();
+    fitted = `${chars.join('')}…`;
+  }
+  return fitted;
+}
+
+// 一筆紀錄用哪一種標記：不納入統計的是 'excluded'，其他的依水樣
+export function markOf(record) {
+  return isCounted(record) ? record.sample : 'excluded';
+}
+
+// 圖上的標記：'tank' 圓點、'new_saltwater' 菱形、'excluded' ×
+function createMark(kind, cx, cy, size) {
+  if (kind === 'tank') {
     return svgEl('circle', { class: 'cm-point cm-mark-tank', cx, cy, r: size });
+  }
+  if (kind === 'excluded') {
+    const r = size * 0.8;
+    return svgEl('path', {
+      class: 'cross',
+      d: `M${cx - r},${cy - r} L${cx + r},${cy + r} M${cx - r},${cy + r} L${cx + r},${cy - r}`,
+    });
   }
   const r = size + 1; // 菱形的面積比同半徑的圓小，稍微放大看起來才一樣大
   return svgEl('path', {
@@ -120,22 +157,35 @@ export function createChart({ box, area, tooltip, legend, element }) {
       days.get(record.date).tests.push(record);
     });
 
+    // 事件：兩張圖都畫，所以看的是鈣和鎂的全部紀錄。同一天的合併成一個，畫在當天第一筆有事件的紀錄那裡
+    const events = new Map(); // 日期 → { time, names }，names 用 Set，相同的名稱只留一個
+    visible.filter((record) => record.event).forEach((record) => {
+      if (!events.has(record.date)) {
+        events.set(record.date, { time: timeOf(record), names: new Set() });
+      }
+      events.get(record.date).names.add(record.event);
+    });
+
     // 時間範圍用鈣和鎂的全部紀錄計算，兩張圖的日期才會對齊
     const times = visible.map(timeOf);
     const end = Math.max(...times);
     const start = Math.min(...times, end - MIN_SPAN_DAYS * DAY_MS);
-    return { tests, days: [...days.values()], start, end };
+    return { tests, days: [...days.values()], events, start, end };
   }
 
   // ----- 圖例：只列出實際出現的項目 -----
 
   function drawLegend() {
     const items = [];
-    if (data.tests.some((record) => record.sample === 'tank')) {
+    const marks = new Set(data.tests.map(markOf));
+    if (marks.has('tank')) {
       items.push(['tank-line', SAMPLE_LABELS.tank]);
     }
-    if (data.tests.some((record) => record.sample === 'new_saltwater')) {
+    if (marks.has('new_saltwater')) {
       items.push(['new_saltwater', SAMPLE_LABELS.new_saltwater]);
+    }
+    if (marks.has('excluded')) {
+      items.push(['excluded', '已排除讀值']);
     }
     legend.replaceChildren(...items.map(([kind, text]) => {
       const li = document.createElement('li');
@@ -161,18 +211,23 @@ export function createChart({ box, area, tooltip, legend, element }) {
 
     const left = MARGIN.left;
     const right = width - MARGIN.right;
-    const top = MARGIN.top;
+    const xSpan = right - left - X_PADDING * 2;
+    const x = (time) => left + X_PADDING + ((time - data.start) / (data.end - data.start)) * xSpan;
+
+    // 有事件時，圖的上方多留幾列寫名稱
+    const events = layoutEvents(x, width);
+    const eventRows = Math.max(0, ...events.map((event) => event.row + 1));
+    const top = MARGIN.top + eventRows * EVENT_ROW;
     const bottom = top + PLOT_HEIGHT;
     const height = bottom + MARGIN.bottom;
     const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, height, 'aria-hidden': 'true' });
 
     const ticks = yTicks(data.tests.map((record) => record[element]), gridSteps);
-    const xSpan = right - left - X_PADDING * 2;
-    const x = (time) => left + X_PADDING + ((time - data.start) / (data.end - data.start)) * xSpan;
     const y = (value) => bottom - ((value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * PLOT_HEIGHT;
 
     drawYAxis(svg, ticks, y, left, right);
     drawXAxis(svg, x, bottom);
+    drawEvents(svg, events, top, bottom);
 
     // 查看數值時的垂直線，平常隱藏。先加進去，才會在資料點的下層
     const crosshair = svgEl('line', { class: 'crosshair', y1: top, y2: bottom, visibility: 'hidden' });
@@ -254,11 +309,49 @@ export function createChart({ box, area, tooltip, legend, element }) {
     });
   }
 
+  // 決定每個事件的名稱寫在哪裡：寫在分隔線的左邊，尾端對齊那條線；左邊放不下才寫右邊，
+  // 兩邊都放不下，就寫在比較寬的那一邊並縮短文字。從最新的開始排，會疊到其他名稱的往下一列；
+  // 列數用完時，比較早的就只畫線，名稱可以從提示框或歷史看
+  function layoutEvents(x, width) {
+    const rows = []; // 每一列目前排到的左邊界
+    return [...data.events.values()].reverse().map(({ time, names }) => {
+      const px = x(time);
+      const name = [...names].join('、');
+      const roomLeft = px - 4 - 6;            // 分隔線左邊還有多少空間
+      const roomRight = width - 6 - (px + 4); // 分隔線右邊還有多少空間
+      const needed = textWidth(name);
+      const onLeft = needed <= roomLeft || (needed > roomRight && roomLeft >= roomRight);
+
+      const text = fitText(name, onLeft ? roomLeft : roomRight);
+      const start = onLeft ? px - 4 - textWidth(text) : px + 4;
+      const end = start + textWidth(text);
+      let row = rows.findIndex((edge) => end + 8 <= edge);
+      if (row === -1) {
+        row = rows.length;
+      }
+      if (row >= MAX_EVENT_ROWS) {
+        return { px, row: -1 };
+      }
+      rows[row] = start;
+      return { px, row, text, textX: onLeft ? px - 4 : px + 4, anchor: onLeft ? 'end' : 'start' };
+    });
+  }
+
+  function drawEvents(svg, events, top, bottom) {
+    events.forEach(({ px, row, text, textX, anchor }) => {
+      svg.append(svgEl('line', { class: 'event-line', x1: px, x2: px, y1: top, y2: bottom }));
+      if (row >= 0) {
+        const y = MARGIN.top + row * EVENT_ROW + 7; // 跟圖的上緣隔 9 像素，才不會碰到最上面的刻度數字
+        svg.append(svgEl('text', { class: 'event-label', x: textX, y, 'text-anchor': anchor }, text));
+      }
+    });
+  }
+
   // 測量值：缸水的連線、所有的點，以及最後一點的數值
   function drawTests(svg, x, y, xSpan) {
     const toPoint = (record) => ({ px: x(timeOf(record)), py: y(record[element]), value: record[element] });
-    const tank = data.tests.filter((record) => record.sample === 'tank').map(toPoint);
-    const fresh = data.tests.filter((record) => record.sample === 'new_saltwater').map(toPoint);
+    const [tank, fresh, excluded] = ['tank', 'new_saltwater', 'excluded']
+      .map((kind) => data.tests.filter((record) => markOf(record) === kind).map(toPoint));
 
     if (tank.length > 1) {
       const path = tank.map((point, i) => `${i === 0 ? 'M' : 'L'}${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(' ');
@@ -270,8 +363,9 @@ export function createChart({ box, area, tooltip, legend, element }) {
     const size = gap >= 14 ? 5 : gap >= 8 ? 4 : 3;
     fresh.forEach((point) => svg.append(createMark('new_saltwater', point.px, point.py, size)));
     tank.forEach((point) => svg.append(createMark('tank', point.px, point.py, size)));
+    excluded.forEach((point) => svg.append(createMark('excluded', point.px, point.py, size)));
 
-    // 只標最後一點的數值。新海水的數字如果會壓到缸水的點或數字，就不標，改從提示框或表格看
+    // 只標最後一點的數值。新海水的數字如果會壓到其他的點或數字，就不標，改從提示框或表格看
     const labelOf = (point) => ({
       x: point.px + size + 6, y: point.py, text: String(point.value), width: String(point.value).length * DIGIT_WIDTH + 2,
     });
@@ -284,7 +378,7 @@ export function createChart({ box, area, tooltip, legend, element }) {
       const hitsLabel = labels.some((other) => (
         Math.abs(other.y - label.y) < 14 && label.x < other.x + other.width && other.x < label.x + label.width
       ));
-      const hitsPoint = tank.some((point) => (
+      const hitsPoint = [...tank, ...excluded].some((point) => (
         Math.abs(point.py - label.y) < 12 && point.px > label.x - size && point.px < label.x + label.width + size
       ));
       if (!hitsLabel && !hitsPoint) {
@@ -330,9 +424,9 @@ export function createChart({ box, area, tooltip, legend, element }) {
   }
 
   // 提示框的一列：小圖示、數值（粗體）、說明
-  function tipRow(sample, value, label) {
+  function tipRow(kind, value, label) {
     const row = htmlEl('div', 'tip-row');
-    row.append(createKey(sample), htmlEl('strong', '', value), htmlEl('span', '', label));
+    row.append(createKey(kind), htmlEl('strong', '', value), htmlEl('span', '', label));
     return row;
   }
 
@@ -340,9 +434,15 @@ export function createChart({ box, area, tooltip, legend, element }) {
     tooltip.replaceChildren(htmlEl('div', 'tip-date', formatDateWithWeekday(day.date)));
 
     day.tests.forEach((record) => {
-      const label = [SAMPLE_LABELS[record.sample], describeWaterChange(record), record.time];
-      tooltip.append(tipRow(record.sample, `${record[element]} ppm`, label.filter(Boolean).join(' · ')));
+      const state = isCounted(record) ? '' : '已排除';
+      const label = [SAMPLE_LABELS[record.sample], state, describeWaterChange(record), record.time];
+      tooltip.append(tipRow(markOf(record), `${record[element]} ppm`, label.filter(Boolean).join(' · ')));
     });
+
+    const event = data.events.get(day.date);
+    if (event) {
+      tooltip.append(htmlEl('div', 'tip-event', `事件：${[...event.names].join('、')}`));
+    }
 
     // 試劑：同一盒只列一次。Set 是「不重複的集合」
     const kits = new Set(day.tests.map((record) => {

@@ -127,7 +127,8 @@ body[data-module="ca-mg"] > .tab-bar {
   }
 }
 
-.cm-form label:not(.cm-option) {
+/* 名稱在上、輸入框在下。單選按鈕（cm-option）與勾選框（check）的排法不同，不套用 */
+.cm-form label:not(.cm-option, .check) {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -148,6 +149,11 @@ body[data-module="ca-mg"] > .tab-bar {
 /* 電腦：cm-more 這層外框「不存在」，裡面的欄位直接排進表單的格線 */
 .cm-more {
   display: contents;
+}
+
+/* 不納入統計的勾選框：跟旁邊的輸入框一樣高，文字才會對齊，手機上也比較好按 */
+.cm-form .check {
+  min-height: 42px;
 }
 
 /* 效期（年月）欄位：style.css 沒有這一種，樣子跟其他輸入欄位一致 */
@@ -259,7 +265,8 @@ body[data-module="ca-mg"] > .tab-bar {
   gap: 0 16px;
 }
 
-/* 以下是 chart.js 產生的 SVG 元素樣式。缸水是藍色圓點，新海水是橘色菱形 */
+/* 以下是 chart.js 產生的 SVG 元素樣式。缸水是藍色圓點，新海水是橘色菱形。
+   已排除的 × 與事件的分隔線、名稱，用的是 style.css 裡 KH 圖表的樣式 */
 .cm-mark-tank { fill: var(--kh); }
 .cm-mark-new { fill: var(--dose); }
 
@@ -313,6 +320,16 @@ body[data-module="ca-mg"] > .tab-bar {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* 不納入統計的列：整列變淡，數值標籤改成灰色 */
+.cm-table tr.not-counted td {
+  color: var(--muted);
+}
+
+tr.not-counted .cm-value {
+  color: var(--muted);
+  background: var(--field);
 }
 
 /* 正在編輯的那一列已經是同樣的底色，標籤改用卡片的底色才看得出來 */

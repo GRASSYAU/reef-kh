@@ -12,7 +12,7 @@ import { TOKEN_KEY, getToken } from '../github.js';
 import { DATA_FILE, DEFAULT_REAGENT, ELEMENTS } from './config.js';
 import {
   CHANGES_KEY,
-  loadRecords, prepareRecords, normalizeRecord, isTest, isSameContent,
+  loadRecords, prepareRecords, normalizeRecord, isTest, isCounted, isSameContent,
   loadChanges, saveChanges, saveBaseSnapshot, loadBaseSnapshot, clearBaseSnapshot,
   applyChanges, cleanChanges, latestTest, toJsonText, toCsvText,
 } from './store.js';
@@ -276,9 +276,10 @@ function fillDefaults() {
   autoTime = true;
   applyAutoTime(now);
 
+  const counted = records.filter(isCounted);
   Object.keys(ELEMENTS).forEach((element) => {
     // 讀值留空，只用淡色字提示缸水上次的數值，避免沒輸入就把舊數字存進去
-    const last = latestTest(records, element, 'tank');
+    const last = latestTest(counted, element, 'tank');
     fields[element].placeholder = last ? `上次 ${last[element]}` : '';
     fillKit(element);
   });
@@ -332,6 +333,9 @@ function renderMoreSummary() {
     parts.push(formatDateWithWeekday(fields.date.value) + (fields.time.value ? ` ${fields.time.value}` : ''));
   }
   parts.push(...kitSummary());
+  if (fields.exclude.checked) {
+    parts.push('不納入統計');
+  }
   const expanded = moreToggle.getAttribute('aria-expanded') === 'true';
   moreToggle.querySelector('.more-summary').textContent = parts.join(' · ');
   moreToggle.querySelector('.more-label').textContent = expanded ? '收起' : '更多欄位';
@@ -383,6 +387,8 @@ function startEdit(record) {
   fields.sample.value = record.sample;
   fields.water_change_timing.value = record.water_change_timing;
   fields.water_change_l.value = record.water_change_l ?? '';
+  fields.event.value = record.event ?? '';
+  fields.exclude.checked = !isCounted(record);
   fields.note.value = record.note;
   Object.keys(ELEMENTS).forEach((element) => {
     fields[element].value = record[element] ?? '';
@@ -472,12 +478,14 @@ function readForm() {
     ca: fields.ca.value,
     mg: fields.mg.value,
     sample: fields.sample.value,
+    exclude: fields.exclude.checked,
     water_change_timing: fields.water_change_timing.value,
     water_change_l: fields.water_change_l.value,
     ca_reagent: fields.ca_reagent.value.trim(),
     ca_expiry: fields.ca_expiry.value.trim(),
     mg_reagent: fields.mg_reagent.value.trim(),
     mg_expiry: fields.mg_expiry.value.trim(),
+    event: fields.event.value.trim(),
     note: fields.note.value.trim(),
   });
 }
