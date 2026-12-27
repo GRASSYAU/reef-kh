@@ -9,12 +9,12 @@ import {
   createId, emptyChanges, countChanges, describeChanges, upsertRecord, deleteRecord, downloadText,
 } from '../storage.js';
 import { TOKEN_KEY, getToken } from '../github.js';
-import { DATA_FILE, DEFAULT_REAGENT, ELEMENTS } from './config.js';
+import { DATA_FILE, DEFAULT_REAGENT, ELEMENTS, SPECIFIC_GRAVITY } from './config.js';
 import {
   CHANGES_KEY,
   loadRecords, prepareRecords, normalizeRecord, isTest, isCounted, isSameContent,
   loadChanges, saveChanges, saveBaseSnapshot, loadBaseSnapshot, clearBaseSnapshot,
-  applyChanges, cleanChanges, latestTest, toJsonText, toCsvText,
+  applyChanges, cleanChanges, latestTest, formatGravity, toJsonText, toCsvText,
 } from './store.js';
 import { fetchRemoteRecords, pushRemoteRecords } from './github.js';
 import {
@@ -45,6 +45,7 @@ const submitButton = $('#cm-submit');
 const cancelButton = $('#cm-cancel');
 const timeClearButton = $('#cm-time-clear');
 const waterField = $('#cm-water');
+const gravityField = $('#cm-gravity');
 const moreToggle = $('#cm-more-toggle');
 const moreFields = $('#cm-more');
 const tabButtons = root.querySelectorAll('[data-cm-tab]');
@@ -316,6 +317,7 @@ function updateFormState() {
     radio.disabled = isFresh;
   });
   waterField.hidden = fields.water_change_timing.value !== 'after'; // 換水後才需要填換水量
+  gravityField.hidden = !isFresh; // 新海水才有比重可以填
   renderMoreSummary();
 }
 
@@ -387,6 +389,7 @@ function startEdit(record) {
   fields.sample.value = record.sample;
   fields.water_change_timing.value = record.water_change_timing;
   fields.water_change_l.value = record.water_change_l ?? '';
+  fields.specific_gravity.value = record.specific_gravity ? formatGravity(record.specific_gravity) : '';
   fields.event.value = record.event ?? '';
   fields.exclude.checked = !isCounted(record);
   fields.note.value = record.note;
@@ -451,6 +454,14 @@ function validateForm() {
     return { field: water, message: `換水量請輸入 ${water.min} 到 ${water.max} 之間的數值（L）。` };
   }
 
+  // 比重可以留空，有填就要在範圍內。validity 是瀏覽器依照欄位的 min、max 檢查的結果
+  const gravity = fields.specific_gravity;
+  const { badInput, rangeUnderflow, rangeOverflow } = gravity.validity;
+  if (!gravityField.hidden && (badInput || rangeUnderflow || rangeOverflow)) {
+    const [min, max] = [SPECIFIC_GRAVITY.min, SPECIFIC_GRAVITY.max].map(formatGravity);
+    return { field: gravity, message: `比重請輸入 ${min} 到 ${max} 之間的數字，例如 1.026。` };
+  }
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date.value)) {
     return { field: fields.date, message: '請選擇日期。' };
   }
@@ -469,7 +480,8 @@ function validateForm() {
 }
 
 // 把表單欄位的內容組成一筆紀錄（還沒有 id）。
-// 沒填讀值的那一項，normalizeRecord 會把它的試劑與效期也清空；不是換水後的，會拿掉換水量
+// 沒填讀值的那一項，normalizeRecord 會把它的試劑與效期也清空；
+// 不是換水後的會拿掉換水量，不是新海水的會拿掉比重
 function readForm() {
   return normalizeRecord({
     kind: 'test',
@@ -487,6 +499,7 @@ function readForm() {
     mg_expiry: fields.mg_expiry.value.trim(),
     event: fields.event.value.trim(),
     note: fields.note.value.trim(),
+    specific_gravity: fields.specific_gravity.value,
   });
 }
 

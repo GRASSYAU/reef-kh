@@ -14,6 +14,9 @@ export const ELEMENTS = {
   mg: { name: '鎂', min: 300, max: 3000, step: 30, gridSteps: [30, 60, 150, 300, 600] },
 };
 
+// 新海水的比重。min、max 跟上面一樣，只用來擋下打錯的數字（例如漏打小數點），不是建議的範圍
+export const SPECIFIC_GRAVITY = { min: 1.01, max: 1.04, step: 0.001 };
+
 // 還沒有任何測量紀錄時，試劑品牌先帶入的文字；有紀錄之後改帶入上次用的
 export const DEFAULT_REAGENT = 'Salifert';
 

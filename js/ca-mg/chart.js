@@ -10,7 +10,9 @@
 
 import { DAY_MS, formatDateWithWeekday } from '../data.js';
 import { ELEMENTS } from './config.js';
-import { SAMPLE_LABELS, describeWaterChange, isTest, isCounted, timeOf } from './store.js';
+import {
+  SAMPLE_LABELS, describeWaterChange, describeGravity, isTest, isCounted, timeOf,
+} from './store.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -435,7 +437,9 @@ export function createChart({ box, area, tooltip, legend, element }) {
 
     day.tests.forEach((record) => {
       const state = isCounted(record) ? '' : '已排除';
-      const label = [SAMPLE_LABELS[record.sample], state, describeWaterChange(record), record.time];
+      const label = [
+        SAMPLE_LABELS[record.sample], state, describeWaterChange(record), describeGravity(record), record.time,
+      ];
       tooltip.append(tipRow(markOf(record), `${record[element]} ppm`, label.filter(Boolean).join(' · ')));
     });
 
