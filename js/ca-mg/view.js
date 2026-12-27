@@ -3,9 +3,9 @@
 
 import { TANK_LITERS } from '../config.js';
 import { formatShortDate, formatDateWithWeekday } from '../data.js';
-import { ELEMENTS } from './config.js';
+import { ELEMENTS, SPECIFIC_GRAVITY } from './config.js';
 import {
-  SAMPLE_LABELS, TIMING_LABELS, describeWaterChange, isTest, isCounted, latestTest,
+  SAMPLE_LABELS, TIMING_LABELS, describeWaterChange, describeGravity, isTest, isCounted, latestTest,
 } from './store.js';
 import { createKey, markOf } from './chart.js';
 
@@ -48,6 +48,7 @@ function radioGroup(label, name, options) {
 }
 
 function recordForm() {
+  const gravity = SPECIFIC_GRAVITY;
   const values = ELEMENT_KEYS.map((element) => {
     const { name, min, max, step } = ELEMENTS[element];
     return `
@@ -69,6 +70,11 @@ function recordForm() {
       <label id="cm-water" class="cm-water" hidden>
         <span>水量</span>
         <span class="cm-liters"><input type="number" name="water_change_l" min="0.5" max="${TANK_LITERS}" step="0.5" inputmode="decimal" placeholder="例如 10"><span>L</span></span>
+      </label>
+      <!-- 比重：選「新海水」才顯示，可以留空 -->
+      <label id="cm-gravity" class="cm-gravity" hidden>
+        <span>比重</span>
+        <input type="number" name="specific_gravity" min="${gravity.min}" max="${gravity.max}" step="${gravity.step}" inputmode="decimal" placeholder="例如 1.026">
       </label>
 
       <!-- 手機才顯示：顯示會一起存入的日期、時間等，按下去展開或收起其他欄位 -->
@@ -338,6 +344,9 @@ export function renderTable(container, records, { kinds, editingId, limit, onEdi
     ELEMENT_KEYS.forEach((element) => tr.append(valueCell(ELEMENTS[element].name, record[element])));
     const sample = el('td');
     sample.append(sampleTag(record));
+    if (record.specific_gravity) {
+      sample.append(el('span', 'cm-gravity-note', describeGravity(record)));
+    }
     tr.append(
       sample,
       el('td', 'cm-cell-water', describeWaterChange(record)),

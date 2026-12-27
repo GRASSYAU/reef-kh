@@ -19,6 +19,7 @@
 //                       試劑的品牌與效期（'YYYY-MM'）。沒測的那一項是 ''
 //   event               事件，例如「用上一批海水換水」。沒有時不寫這一欄
 //   note                備註
+//   specific_gravity    比重，例如 1.026。只有新海水才有，沒有填時不寫這一欄
 
 import { emptyChanges, countChanges } from '../storage.js';
 import { DATA_FILE } from './config.js';
@@ -35,6 +36,16 @@ export const TIMING_LABELS = { before: '換水前', after: '換水後' };
 export function describeWaterChange(record) {
   const timing = TIMING_LABELS[record.water_change_timing] ?? '';
   return record.water_change_l ? `${timing} ${record.water_change_l}\u00A0L` : timing;
+}
+
+// 比重至少寫到小數第三位，例如 1.03 寫成「1.030」；填得更細的（例如 1.0265）照樣顯示，不四捨五入
+export function formatGravity(value) {
+  return value.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 10, useGrouping: false });
+}
+
+// 比重的說明，例如「比重 1.026」。沒有比重時是空字串
+export function describeGravity(record) {
+  return record.specific_gravity ? `比重\u00A0${formatGravity(record.specific_gravity)}` : '';
 }
 
 
@@ -67,14 +78,16 @@ function numberOrNull(value) {
 
 // 取出這個版本認得的欄位，補齊成完整、固定的順序。
 // 值是 undefined 的，代表這一筆沒有那一欄，不會寫進資料檔。
-// 以後要增加欄位時，請接在 note 的後面：舊版網頁會把不認得的欄位放在最後，寫回時順序才會一樣
+// 以後要增加欄位時，請接在最後面：舊版網頁會把不認得的欄位放在最後，寫回時順序才會一樣
 function knownFields(record) {
   const ca = numberOrNull(record.ca);
   const mg = numberOrNull(record.mg);
   const sample = record.sample === 'new_saltwater' ? 'new_saltwater' : 'tank';
   const timing = sample === 'tank' ? (record.water_change_timing ?? '') : '';
   const liters = timing === 'after' ? numberOrNull(record.water_change_l) : null;
-  // 後來才增加的欄位（不納入統計、換水量、事件）有內容才寫。以前的紀錄沒有這幾欄，寫回資料檔時才會跟原本一模一樣
+  const gravity = sample === 'new_saltwater' ? numberOrNull(record.specific_gravity) : null;
+  // 後來才增加的欄位（不納入統計、換水量、事件、比重）有內容才寫。
+  // 以前的紀錄沒有這幾欄，寫回資料檔時才會跟原本一模一樣
   return {
     id: record.id ?? '',
     kind: record.kind,
@@ -92,6 +105,7 @@ function knownFields(record) {
     mg_expiry: mg === null ? '' : (record.mg_expiry ?? ''),
     event: record.event || undefined,
     note: record.note ?? '',
+    specific_gravity: gravity > 0 ? gravity : undefined,
   };
 }
 
@@ -345,7 +359,7 @@ function csvCell(value, isText = false) {
 // 轉成可以用 Excel 開啟的 CSV
 export function toCsvText(records) {
   const header = [
-    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '不納入統計', '換水', '換水量 (L)',
+    '日期', '時間', '鈣 (ppm)', '鎂 (ppm)', '樣本', '不納入統計', '換水', '換水量 (L)', '新海水比重',
     '鈣試劑', '鈣試劑效期', '鎂試劑', '鎂試劑效期', '事件', '備註',
   ];
 
@@ -360,6 +374,7 @@ export function toCsvText(records) {
       csvCell(isCounted(record) ? '' : '是'),
       csvCell(TIMING_LABELS[record.water_change_timing]),
       csvCell(record.water_change_l),
+      csvCell(record.specific_gravity),
       csvCell(record.ca_reagent, true),
       csvCell(record.ca_expiry),
       csvCell(record.mg_reagent, true),

@@ -240,6 +240,12 @@ body[data-module="ca-mg"] > .tab-bar {
   grid-column: -2 / -1;
 }
 
+/* 比重：在「樣本」的正下方。右邊那一格也一起占住，後面的欄位才不會擠上來 */
+.cm-form > .cm-gravity {
+  grid-column: -3 / -1;
+  width: calc(50% - 6px); /* 只用左半邊，也就是一欄的寬度。欄距是 12px，兩邊各分一半 */
+}
+
 /* 單位「L」疊在輸入框的右邊，輸入框要留出空間，數字才不會被蓋到 */
 .cm-liters {
   position: relative;
@@ -323,7 +329,8 @@ body[data-module="ca-mg"] > .tab-bar {
 }
 
 /* 不納入統計的列：整列變淡，數值標籤改成灰色 */
-.cm-table tr.not-counted td {
+.cm-table tr.not-counted td,
+tr.not-counted .cm-gravity-note {
   color: var(--muted);
 }
 
@@ -346,12 +353,15 @@ tr.editing .cm-value {
 }
 
 .cm-cell-kit,
-.cm-state {
+.cm-state,
+.cm-gravity-note {
   color: var(--text-2);
   font-size: 0.8125rem;
 }
 
-.cm-state {
+/* 狀態與比重各自占一行，比重會在「新海水」的下面 */
+.cm-state,
+.cm-gravity-note {
   display: block;
 }
 
@@ -456,8 +466,13 @@ tr.editing .cm-value {
 
   .cm-form > .cm-choice,
   .cm-form > .cm-water,
+  .cm-form > .cm-gravity,
   .cm-form > .more-toggle {
     grid-column: 1 / -1;
+  }
+
+  .cm-form > .cm-gravity {
+    width: auto;
   }
 
   .cm-form .cm-big input {
@@ -474,16 +489,18 @@ tr.editing .cm-value {
   }
 
   .cm-choice,
-  .cm-form label.cm-water {
+  .cm-form label.cm-water,
+  .cm-form label.cm-gravity {
     flex-direction: row;
     align-items: center;
     gap: 10px;
   }
 
   .cm-choice > span,
-  .cm-water > span:first-child {
+  .cm-water > span:first-child,
+  .cm-gravity > span {
     flex: none;
-    width: 2.4em; /* 「樣本」「換水」「水量」一樣寬，右邊的按鈕與輸入框才會對齊 */
+    width: 2.4em; /* 「樣本」「換水」「水量」「比重」一樣寬，右邊的按鈕與輸入框才會對齊 */
   }
 
   .cm-liters {
@@ -613,6 +630,12 @@ tr.editing .cm-value {
 
   .cm-value::before {
     content: attr(data-name) " ";
+  }
+
+  /* 比重接在「新海水」的右邊，跟換水量的排法一致 */
+  .cm-gravity-note {
+    display: inline;
+    margin-left: 8px;
   }
 
   .cm-table .cm-cell-kit {
